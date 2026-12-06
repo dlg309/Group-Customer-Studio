@@ -1,4 +1,5 @@
 from threading import Thread
+from urllib.parse import urljoin
 
 import pytest
 from playwright.sync_api import expect
@@ -80,3 +81,34 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url):
     expect(row.locator("time")).to_be_visible()
     page.goto(receipt_url)
     expect(page.get_by_text("Confirmed", exact=True)).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_receipt_layout_and_keyboard_return(page, dashboard_url, store, width):
+    label = "W" * 40
+    request_id = store.submit(label, 3)
+    store.transition(request_id, "rejected")
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(urljoin(dashboard_url, f"/shifts/requests/{request_id}"))
+
+    expect(page.get_by_role("heading", name=f"Request #{request_id}")).to_be_visible()
+    expect(page.get_by_text(label, exact=True)).to_be_visible()
+    steps = page.get_by_role("region", name="Status progression")
+    expect(steps.locator('[aria-current="step"]')).to_contain_text("Declined · Current")
+    pending, decision = steps.get_by_role("listitem").all()
+    assert (decision.bounding_box()["y"] > pending.bounding_box()["y"]) == (
+        width == 320
+    )
+    history = page.get_by_role("region", name="Status history")
+    expect(history.locator("time")).to_have_count(2)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    back = page.get_by_role("link", name="Back to request a shift")
+    expect(back).to_be_focused()
+    expect(back).to_have_css("outline-style", "solid")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("heading", name="Request a shift")).to_be_visible()

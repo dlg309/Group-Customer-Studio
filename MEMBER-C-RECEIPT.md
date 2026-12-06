@@ -1,0 +1,41 @@
+# Member C — Request receipt
+
+Jasdeep Nagra · IS218 Group Customer Studio · December 6, 2026
+
+## Plan recorded before implementation
+
+The baseline receipt is compact and already explains the current status. Its shift heading and unlabeled volunteer name leave less room for clear request details, and it has no history. I chose a receipt with labeled details, a short status progression and an ordered history. It takes more space, but volunteers can find their request reference and see when a decision was recorded on the same page.
+
+I’ll reuse the Harbor Helpers header, cards, status colors and receipt URL. A read-only SQLite snapshot will provide the request and its history together. The progression will show Pending review followed by one decision slot. Before a decision, that slot can end in Confirmed or Declined. After a decision, it shows the recorded outcome. History will show only stored events with UTC timestamps.
+
+Acceptance criteria
+
+- The receipt shows the request ID, volunteer label, selected shift and stored current status. Each state explains whether the volunteer has a place, and a missing request returns a helpful 404 with a link to intake.
+- History shows only that request’s stored events in event order, with their stored timestamps. Reopening the same database after restarting Flask preserves the receipt and matches the coordinator’s decision.
+- At phone and desktop widths, the receipt fits the viewport. Keyboard users can reach the intake link and see where focus is. The current step is identified in text and markup as well as by its color.
+
+## Implementation and contribution
+
+The existing Member B baseline supplied the intake and coordinator workflows, SQLite schema, status writes and initial receipt. My Member C work covers the shared specification revision, this receipt design, the receipt template and CSS, the missing-request response, the read-only history query and the added tests. I used Codex to implement and check this pass.
+
+The receipt reads the current request and its events in one SQLite read transaction. Events are sorted by their stored ID and displayed with the database’s UTC timestamps. The page calls out the current step, shows only the actual final outcome once decided and offers a link back to intake. A request with no event rows gets an empty-history message. Missing and malformed receipt links return a 404 with the same navigation back.
+
+## My manual verification on Mac
+
+- Submitted a Garden crew request and verified the Pending review receipt. Confirmed request #5 and checked the updated receipt, progression and history. Available places decreased from 2/2 to 1/2.
+- Submitted request #6 for Supply sorting using the fictional label Robin. Declined it and verified the receipt and history. Available places stayed at 2/2.
+- Stopped and restarted Flask. Both receipts, their histories and the coordinator dashboard retained the stored information. An unknown ID showed the Request not found page.
+- Used Tab, Shift + Tab and Enter to verify visible focus and the return-to-intake link. In Chrome’s iPhone 16 simulation at normal zoom, the receipt fit and the horizontal overflow check returned `true` for `document.documentElement.scrollWidth <= innerWidth`.
+
+## Automated checks
+
+- **My Mac run.** Playwright Chromium installed successfully. `python -m pytest -q` reported 33 passed in 8.84 seconds with one deprecation warning. This included the 320 px and 1280 px receipt checks. `ruff check .`, `ruff format --check .` (21 files), `git diff --check` and the Prettier 3.6.2 check for `harbor_helpers/static/coordinator.css` all passed.
+- **Earlier Codex run.** 28 non-browser tests passed, as did Ruff lint and formatting and `git diff --check`. The temporary SQLite file produced identical receipts and timestamps across two independent Flask test-client processes. The later Mac run provided the full browser and Prettier results.
+
+## Pending course evidence
+
+Real classmate feedback and the issue, fix and observed retest are pending. Member B’s review of the receipt and my review of Member A’s intake are pending. Simulated customer acceptance and final team integration are pending.
+
+## Demo
+
+Start the app using the [README setup](README.md#run-in-the-vs-code-terminal). Submit a fictional label at `/shifts/`, save the receipt URL and show Pending review with its submission timestamp. Confirm it in `/coordinator/` and reopen the receipt to show the same request details and the added decision event. Submit a second request and decline it to show the other outcome. Stop and restart Flask, then revisit both URLs. Open `/shifts/requests/999999` to show the missing-request page and return link.
