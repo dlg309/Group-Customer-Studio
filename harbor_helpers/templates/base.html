@@ -11,7 +11,7 @@
     <header class="mast"><div class="wrap mast-inner">
       <strong>Harbor Helpers</strong>
       <nav aria-label="Main navigation">
-        <a href="{{ url_for('volunteer.shifts') }}" {% if request.blueprint == 'volunteer' %}aria-current="page"{% endif %}>Request a shift</a>
+        <a href="{{ url_for('volunteer.shifts') }}" {% if request.endpoint == 'volunteer.shifts' %}aria-current="page"{% endif %}>Request a shift</a>
         <a href="{{ url_for('coordinator.dashboard') }}" {% if request.blueprint == 'coordinator' %}aria-current="page"{% endif %}>Coordinator dashboard</a>
       </nav>
       <span>Local demo · Fictional volunteers</span>
