@@ -1,0 +1,52 @@
+# Our simulated customer agreement
+
+This is fictional customer practice, not a real client interview. One file per
+team. Replace Pending only after a real team decision or observed result.
+
+- Shared repository and owners are recorded in the [project record](../README.md).
+- Selected scenario from the team brief is [Harbor Helpers](scenarios/volunteer-coordination.md), with fictional coordinator Luis Rivera.
+- Current stage is Member B's local coordinator slice. Team contract confirmation is pending.
+- The [shared project record](../README.md) carries implementation and check evidence.
+- Protected finishing week starts: Pending; check the section schedule.
+
+## Discovery and scope
+
+- A coordinator needs to allocate limited volunteer places and distinguish requests from confirmed places.
+- Two scope options compared: Pending.
+- Selected option and our reason / tradeoff: Pending.
+- Three to five agreed stories and checks: Pending; link the spec.
+- The supplied brief specifies pending decisions, approved-only capacity and synthetic local use. The scenario fixes three shifts of two places each. The route, column and label mapping below awaits team sign-off.
+- Local demo scope excludes public hosting, live personal data, payments, external services and notifications. Public use requires server-side authorization and a private coordinator queue.
+- Assumptions explicitly agreed, with who agreed: Pending.
+- Open questions: Pending.
+- See [owners and review status](../README.md#owners-and-cross-review).
+
+## Coordinator handoff contract
+
+- **Proposed** for all three teammates to confirm. Store `pending`, `approved`, `rejected`; display “Pending review”, “Confirmed”, “Declined”. Only pending → approved or pending → rejected is valid. A full shift can still decline a pending request.
+- **Proposed** SQLite columns are `shifts(id, label, maximum_capacity)`, `volunteer_requests(id, volunteer_label, shift_id, status)` and `request_status_history(id, request_id, from_status, to_status, changed_at)`. IDs give creation order. Initial history has a null source. See the [demo schema](../harbor_helpers/demo_schema.sql).
+- **Proposed** read interface is `dashboard(status)`, returning shift totals and matching queue rows in ID order. Decision interface is `transition(request_id, target_status)`; a refusal raises `DecisionError`. See the [adapter](../harbor_helpers/store.py).
+- **Proposed** coordinator routes are `GET /coordinator/?status=all|pending|approved|rejected` (default pending) and `POST /coordinator/requests/<int:request_id>/transition`. The **Confirm** button sends `target_status=approved`, and **Decline** sends `target_status=rejected`. Both forms include `csrf` and preserve the active filter. The receipt, queue and filter tabs use the display labels above.
+- **Implemented** local intake for the demo uses `GET/POST /shifts/` with `volunteer_label`, `shift_id` and `csrf`. It creates the request and initial pending history together. The receipt at `GET /shifts/requests/<int:request_id>` reads the current stored status. A and C still need to confirm the shared interface.
+- **Implemented** in Member B's local slice. The transaction checks the current status and occupied places, writes the decision and appends its history. A failed decision rolls back. The full queue uses fictional labels.
+- **Checked** against the local adapter. See [Review 3](../README.md#review-3) for reproducible evidence.
+- **Agreed** team contract awaits members A, B and C reviewing this proposal. The optional handoff interface remains proposed until its user, purpose and acceptance criteria are settled.
+
+## Change request: Not introduced
+
+- First local coordinator slice and check links are in [Reviews 2–3](../README.md#review-2).
+- Change introduced / team impact estimate: Pending.
+- Implement / defer decision and reason: Pending.
+- Customer's simulated scope agreement: Pending.
+- Actual implementation / check evidence: Not yet evidenced.
+
+## Final acceptance: Pending
+
+- Chosen revision / reproducible setup: Pending.
+- Local intake, decision, refusal and full server restart checks are linked in [Review 4](../README.md#review-4). Teammate integration and simulated acceptance remain open.
+- Simulated customer's acceptance / remaining gaps: Pending.
+- Real peer evidence is tracked separately in the [project record](../README.md#real-classmate-usability).
+- Each member's actual contribution and AI/starter help: Pending.
+
+Keep proposed, agreed, implemented and checked distinct. A recorded agreement
+is not a passing test. A passing test is not evidence of a real human review.

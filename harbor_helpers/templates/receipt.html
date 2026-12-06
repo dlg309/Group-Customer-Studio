@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Request #{{ row.id }}{% endblock %}
+{% block content %}
+  <h1>Request #{{ row.id }}</h1>
+  <section class="card intake" aria-label="Request receipt">
+    <h2>{{ row.shift_label }}</h2>
+    <p>{{ row.volunteer_label }}</p>
+    <strong class="status {{ row.status }}">{{ status_labels[row.status] }}</strong>
+    <p>{{ {'pending':'Awaiting a coordinator decision. No place is reserved.', 'approved':'A place is reserved for this volunteer.', 'rejected':'This request is closed. No place was reserved.'}[row.status] }}</p>
+  </section>
+{% endblock %}

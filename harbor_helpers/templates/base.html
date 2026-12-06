@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} · Harbor Helpers</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='coordinator.css') }}">
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="mast"><div class="wrap mast-inner">
+      <strong>Harbor Helpers</strong>
+      <nav aria-label="Main navigation">
+        <a href="{{ url_for('volunteer.shifts') }}" {% if request.blueprint == 'volunteer' %}aria-current="page"{% endif %}>Request a shift</a>
+        <a href="{{ url_for('coordinator.dashboard') }}" {% if request.blueprint == 'coordinator' %}aria-current="page"{% endif %}>Coordinator dashboard</a>
+      </nav>
+      <span>Local demo · Fictional volunteers</span>
+    </div></header>
+    <main class="wrap" id="main" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

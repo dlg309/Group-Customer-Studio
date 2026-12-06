@@ -1,0 +1,82 @@
+from threading import Thread
+
+import pytest
+from playwright.sync_api import expect
+from werkzeug.serving import make_server
+
+
+@pytest.fixture
+def dashboard_url(app):
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/coordinator/"
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_review_queue(page, dashboard_url, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(dashboard_url)
+    pantry = page.get_by_role("article", name="Pantry packing")
+    expect(pantry).to_contain_text("2 / 2 places open")
+    expect(pantry).to_contain_text("0 confirmed · 3 pending")
+    for name in ("Finch", "Puffin"):
+        page.get_by_role("button", name=f"Confirm {name}").click()
+        expect(page.get_by_role("status")).to_contain_text("confirmed")
+    expect(pantry).to_contain_text("0 / 2 places open")
+    expect(pantry.get_by_text("Full", exact=True)).to_be_visible()
+    with page.expect_response(lambda r: "/requests/3/transition" in r.url) as rejected:
+        page.get_by_role("button", name="Confirm Tern").click()
+    assert rejected.value.status == 409
+    expect(page.get_by_role("alert")).to_contain_text("still pending")
+    page.get_by_role("button", name="Decline Tern").click()
+    page.get_by_role("button", name="Decline Heron").click()
+    expect(page.get_by_text("No requests pending review.")).to_be_visible()
+    for label, names in [
+        ("Confirmed", ["Finch", "Puffin"]),
+        ("Declined", ["Tern", "Heron"]),
+        ("All", ["Finch", "Puffin", "Tern", "Heron"]),
+    ]:
+        page.get_by_role("link", name=label, exact=True).click()
+        expect(page.get_by_role("listitem")).to_have_count(len(names))
+        for name in names:
+            expect(page.get_by_role("heading", name=name)).to_be_visible()
+        expect(page.get_by_role("button")).to_have_count(0)
+        expect(pantry).to_contain_text("2 confirmed · 0 pending")
+    page.reload()
+    expect(page.get_by_role("listitem")).to_have_count(4)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_intake_receipt_and_stale_decision(page, dashboard_url):
+    page.goto(dashboard_url)
+    page.get_by_role("link", name="Request a shift").click()
+    page.get_by_label("Fictional volunteer label").fill("Osprey")
+    page.get_by_label("Shift", exact=True).select_option(label="Supply sorting")
+    page.get_by_role("button", name="Submit request").click()
+    receipt_url = page.url
+    expect(page.get_by_text("Pending review", exact=True)).to_be_visible()
+    page.get_by_role("link", name="Coordinator dashboard").click()
+    supply = page.get_by_role("article", name="Supply sorting")
+    expect(supply).to_contain_text("2 / 2 places open")
+    expect(supply).to_contain_text("1 pending review")
+    stale = page.context.new_page()
+    stale.goto(dashboard_url)
+    page.get_by_role("button", name="Confirm Osprey").click()
+    expect(page.get_by_role("status")).to_contain_text("confirmed")
+    expect(supply).to_contain_text("1 / 2 places open")
+    with stale.expect_response(lambda r: "/transition" in r.url) as refusal:
+        stale.get_by_role("button", name="Decline Osprey").click()
+    assert refusal.value.status == 409
+    expect(stale.get_by_role("alert")).to_contain_text("already confirmed")
+    page.get_by_role("link", name="Confirmed", exact=True).click()
+    row = page.get_by_role("listitem").filter(has_text="Osprey")
+    expect(row).to_contain_text("Decision final")
+    expect(row.locator("time")).to_be_visible()
+    page.goto(receipt_url)
+    expect(page.get_by_text("Confirmed", exact=True)).to_be_visible()

@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Coordinator dashboard{% endblock %}
+{% block content %}
+  <h1>Coordinator dashboard</h1>
+  <section aria-labelledby="capacity">
+    <h2 id="capacity">Shift capacity</h2>
+    <div class="cards">
+      {% for shift in shifts %}
+      <article class="card" aria-label="{{ shift.label }}">
+        <div class="card-title"><h3>{{ shift.label }}</h3>
+            {% if shift.approved >= shift.maximum_capacity %}<strong class="status pending">Full</strong>{% endif %}
+          </div>
+        <p class="places"><b>{{ shift.maximum_capacity - shift.approved }}</b> / {{ shift.maximum_capacity }} places open</p>
+        <progress value="{{ shift.approved }}" max="{{ shift.maximum_capacity or 1 }}" aria-label="Places confirmed for {{ shift.label }}"></progress>
+        <p class="counts">{{ shift.approved }} confirmed · {{ shift.pending }} pending review</p>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  <section id="queue" tabindex="-1" aria-labelledby="queue-title">
+    <h2 id="queue-title">Request queue</h2>
+    <p class="hint">Only confirmed requests use a place.</p>
+    <nav aria-label="Filter requests by status">
+      {% for item in filters %}
+      <a href="{{ url_for('.dashboard', status=item) }}" {% if item == status %}aria-current="page"{% endif %}>{{ labels[item] }}</a>
+      {% endfor %}
+    </nav>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    {% if requests %}
+    <ul class="requests">
+      {% for row in requests %}
+      <li aria-label="Request {{ row.id }} for {{ row.volunteer_label }}">
+        <div><span class="rid">Request #{{ row.id }}</span><h3>{{ row.volunteer_label }}</h3></div>
+        <span>{{ row.shift_label }}</span>
+        <div><span class="status {{ row.status }}">{{ labels[row.status] }}</span>
+          {% if row.changed_at %}
+          <small class="history">{{ 'Submitted' if row.status == 'pending' else 'Decided' }}
+            <time datetime="{{ row.changed_at|replace(' ', 'T') }}Z">{{ row.changed_at[:16] }} UTC</time>
+          </small>
+          {% endif %}
+        </div>
+        {% if row.status == 'pending' %}
+        <form method="post" action="{{ url_for('.transition', request_id=row.id, status=status) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button name="target_status" value="approved" aria-label="Confirm {{ row.volunteer_label }}">Confirm</button>
+          <button class="secondary" name="target_status" value="rejected" aria-label="Decline {{ row.volunteer_label }}">Decline</button>
+        </form>
+        {% else %}
+        <span class="hint">Decision final</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">{{ {'all':'No requests yet.', 'pending':'No requests pending review.', 'approved':'No confirmed requests.', 'rejected':'No declined requests.'}[status] }} {% if status == 'pending' %}<a href="{{ url_for('volunteer.shifts') }}">Request a shift</a> to add one to this queue.{% endif %}</p>
+    {% endif %}
+  </section>
+{% endblock %}

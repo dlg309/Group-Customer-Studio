@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Request a shift{% endblock %}
+{% block content %}
+  <h1>Request a shift</h1>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="card intake">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="volunteer">Fictional volunteer label</label>
+    <input id="volunteer" name="volunteer_label" required maxlength="40" value="{{ request.form.get('volunteer_label', '') }}">
+    <label for="shift">Shift</label>
+    <select id="shift" name="shift_id" required>
+      <option value="">Choose a shift</option>
+      {% for shift in shifts %}
+        <option value="{{ shift.id }}" {% if request.form.get('shift_id') == shift.id|string %}selected{% endif %}>{{ shift.label }}</option>
+      {% endfor %}
+    </select>
+    <p class="hint">A coordinator reviews each request. Submitting reserves no place.</p>
+    <button>Submit request</button>
+  </form>
+{% endblock %}
