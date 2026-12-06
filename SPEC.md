@@ -132,7 +132,9 @@ Use parameterized SQL, foreign keys and an atomic transaction for status and his
 
 Preserve `GET/POST /shifts/` (`volunteer_label`, `shift_id`, `csrf`), `GET /shifts/requests/<id>`, `GET /coordinator/` and the coordinator transition POST route. Preserve `submit`, `receipt`, `shifts`, `dashboard` and `transition` store behavior. A proposes extending the read-only shift information to include capacity/confirmed counts; C proposes read-only retrieval of receipt history using the existing history table. A, B and C should coordinate changes to shared routes, stylesheet and store interfaces. B owns complicated shared transaction or infrastructure fixes. Avoid a separate competing store or schema migration unless a verified need arises.
 
-### Design pattern experiment — planned, not executed
+### Design pattern experiment
+
+**Checked December 6.** Member B's local integration contains an isolated State comparison and the retained production conditional logic. See the [actual experiment, results and tradeoff](README.md#state-pattern-comparison). The following records the original plan.
 
 **Problem:** Decide whether separating status-specific behavior helps the small terminal-state workflow.
 
@@ -222,11 +224,11 @@ Each member's article links the actual app/run instructions, code, individual co
 | --- | --- |
 | Scenario, initial local Flask/SQLite app and three synthetic shifts | Selected in planning / implemented in B's baseline |
 | Shared scope and stories, technical interface, owners and reviewers | Proposed; team and customer confirmation pending |
-| Intake and receipt design improvements | Proposed by A and C respectively; implementation and tests pending |
-| Actual State-pattern comparison | Proposed owner B; pending |
+| Intake and receipt design improvements | C's receipt implemented and checked in local integration; A's improvements pending |
+| Actual State-pattern comparison | Implemented and checked locally; [results](README.md#state-pattern-comparison) |
 | Simulated discovery, change decision and final acceptance | Pending unless recorded with evidence in customer notes |
 | Real plan/application feedback, issues, fixes and retests | Pending |
-| Final integrated revision, CI and individual contribution evidence | Pending verification |
+| Final integrated revision, CI and individual contribution evidence | B+C integration checked locally; publication, team sign-off and individual walkthroughs pending |
 
 **Changed:** Consolidated the shared planning document into a reviewable specification; aligned the proposal with the customer kit and existing repository instead of replacing the working baseline. December 6 revision proposes Jasdeep as Member C, assigns the receipt and history interface to C, and assigns the pattern experiment and complicated shared transaction fixes to B.
 

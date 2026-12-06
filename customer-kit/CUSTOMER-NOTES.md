@@ -6,7 +6,7 @@ team. Replace Pending only after a real team decision or observed result.
 - Shared repository and owners are recorded in the [project record](../README.md).
 - Selected scenario from the team brief is [Harbor Helpers](scenarios/volunteer-coordination.md), with fictional coordinator Luis Rivera.
 - Current stage is Member B's local coordinator slice. Team contract confirmation is pending.
-- The [shared project record](../README.md) carries implementation and check evidence.
+- The [shared project record](../README.md) carries implementation and check evidence. Jasdeep's [specification](../SPEC.md) carries the proposed stories and team plan.
 - Protected finishing week starts: Pending; check the section schedule.
 
 ## Discovery and scope
@@ -30,7 +30,9 @@ team. Replace Pending only after a real team decision or observed result.
 - **Implemented** local intake for the demo uses `GET/POST /shifts/` with `volunteer_label`, `shift_id` and `csrf`. It creates the request and initial pending history together. The receipt at `GET /shifts/requests/<int:request_id>` reads the current stored status. A and C still need to confirm the shared interface.
 - **Implemented** in Member B's local slice. The transaction checks the current status and occupied places, writes the decision and appends its history. A failed decision rolls back. The full queue uses fictional labels.
 - **Checked** against the local adapter. See [Review 3](../README.md#review-3) for reproducible evidence.
-- **Agreed** team contract awaits members A, B and C reviewing this proposal. The optional handoff interface remains proposed until its user, purpose and acceptance criteria are settled.
+- **Implemented** C's `receipt_with_history(request_id)` returns a request row and its ordered history in one read transaction. B's existing `transition()` supplies atomic status/history writes. See the [cross-review](../README.md#member-b-cross-review-of-jasdeep).
+- **Proposed** team ownership needs confirmation. The earlier brief gives C shared rules/history writes, while Jasdeep's revised specification assigns C receipt/history reads and B the decision transaction. Both implementations now run together locally.
+- **Proposed** team contract awaits members A, B and C reviewing this proposal. The optional handoff interface remains proposed until its user, purpose and acceptance criteria are settled.
 
 ## Change request: Not introduced
 
