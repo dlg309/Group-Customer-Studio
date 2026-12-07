@@ -153,7 +153,7 @@ Preserve `GET/POST /shifts/` (`volunteer_label`, `shift_id`, `csrf`), `GET /shif
 | B — Diego G. | Coordinator dashboard, approval/decline and capacity enforcement, atomic history writes, shared transaction fixes, the State pattern experiment and integration checks. Current evidence is linked from the README. | C's receipt, history retrieval and durability changes. |
 | C — Jasdeep Nagra | Receipt/status detail, stored progression/history reads, missing-request handling, persistence and receipt accessibility/tests. The receipt and shared specification are implemented, with evidence in the README and C's contribution record. | A's intake and validation changes. |
 
-The team shares one application, schema and project record. Contribution credit follows the actual commits and reported checks. B supplied the initial shared foundation and provisional intake/store, and C added the receipt/history implementation and specification. Anabhayan implemented the intake redesign and reported checks at `5b2d99b`; it is merged into main and awaits integration with this branch. The earlier brief assigns C broader rules/history writes, while this proposal assigns C the reads and B the decision transaction. Team confirmation remains pending. Current implementation and review status lives in the [shared record](README.md#owners-and-cross-review).
+The team shares one application, schema and project record. Contribution credit follows the actual commits and reported checks. B supplied the initial shared foundation and provisional intake/store, and C added the receipt/history implementation and specification. Anabhayan implemented the intake redesign and reported checks at `5b2d99b`; it is integrated with B's decisions and C's receipt/history. The earlier brief assigns C broader rules/history writes, while this proposal assigns C the reads and B the decision transaction. Team confirmation remains pending. Current implementation and review status lives in the [shared record](README.md#owners-and-cross-review).
 
 All members contribute research/design reasoning, functional code, tests, review of another member's work, integration and documentation. Use one shared repository and individual feature branches from the common baseline. Compare proposed design alternatives before implementing, compare actual diffs/tests before merging, and select the integrated version together. No requirement to duplicate an entire working application three times.
 
@@ -205,14 +205,14 @@ Each member's article links the actual app/run instructions, code, individual co
 | --- | --- |
 | Scenario, initial local Flask/SQLite app and three synthetic shifts | Selected in planning / implemented in B's baseline |
 | Shared scope and stories, technical interface, owners and reviewers | Proposed; team and customer confirmation pending |
-| Intake and receipt design improvements | A's intake merged into main; C's receipt checked in B+C integration; latest three-slice integration pending |
+| Intake and receipt design improvements | A's intake, B's coordinator and C's receipt integrated; 73 local tests passed |
 | Actual State-pattern comparison | Implemented and checked locally; [results](README.md#state-pattern-comparison) |
 | Simulated discovery, change decision and final acceptance | Pending unless recorded with evidence in customer notes |
 | Real plan/application feedback, issues, fixes and retests | Pending |
-| Final integrated revision, CI and individual contribution evidence | B+C branch published and CI passed; latest A+B+C integration, team approval and remaining walkthroughs pending |
+| Final integrated revision, CI and individual contribution evidence | A+B+C integrated and checked locally; finishing CI, team agreement and remaining personal walkthroughs tracked in README |
 
 **Changed:** Consolidated the shared planning document into a reviewable specification; aligned the proposal with the customer kit and existing repository instead of replacing the working baseline. December 6 revision proposes Jasdeep as Member C, assigns the receipt and history interface to C, and assigns the pattern experiment and complicated shared transaction fixes to B.
 
 **Checked:** Compared the written plan against the scenario requirements, current routes, store interfaces, existing README and configured CI. No new application tests or peer sessions were performed as part of this documentation draft.
 
-**Next:** Confirm the team contract and owners, combine and verify the latest three member revisions, and record the human review and simulated-customer evidence in the shared README and customer notes.
+**Next:** Confirm the team contract and owners, review the checked integrated revision, and record the human review and simulated-customer evidence in the shared README and customer notes.

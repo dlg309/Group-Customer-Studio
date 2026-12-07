@@ -7,7 +7,7 @@ team. Replace Pending only after a real team decision or observed result.
 - Selected scenario from the team brief is [Harbor Helpers](scenarios/volunteer-coordination.md), with fictional coordinator Luis Rivera.
 - Current stage is local integration of the shared intake, coordinator and receipt workflows. Team contract confirmation is pending.
 - The [shared project record](../README.md) carries implementation and check evidence. Jasdeep's [specification](../SPEC.md) carries the proposed stories and team plan.
-- Protected finishing week starts: Pending; check the section schedule.
+- The shared specification records the protected finishing week as November 30–December 4. On December 6 this period has begun. The change decision below is prepared for the actual simulated-customer conversation.
 
 ## Discovery and scope
 
@@ -44,13 +44,23 @@ team. Replace Pending only after a real team decision or observed result.
 - Customer's simulated scope agreement: Pending.
 - Actual implementation / check evidence: Not yet evidenced.
 
+### Prepared change decision
+
+- **Proposed** defer the optional per-shift coordinator queue filter. The selected workflow already supports status filters, decisions, capacity checks and receipts. The finishing period prioritizes verification and handoff. The filter adds query/UI/test work to the fixed three-shift workflow.
+- This proposal awaits the user's response and simulated customer review. No customer quote, team agreement or completed change conversation has been recorded.
+- The separate scheduling prototype added by A is a design exploration. The tested Flask application still uses the three fixed synthetic shifts.
+
 ## Final acceptance: Pending
 
-- Chosen revision / reproducible setup: Pending.
-- Local intake, decision, receipt, refusal and restart checks are linked in [Review 4](../README.md#review-4). The checked B+C branch is published. Latest A+B+C integration, team approval and simulated acceptance remain open.
+- Chosen team-approved revision: Pending. The integrated code combines main at `476fdf4` with the B integration branch. Reproducible setup and the finishing revision are linked from the shared README.
+- **Checked** local intake, decision, receipt, refusal and restart behavior. The integrated A+B+C suite passed 73 cases. Two independent Flask processes produced identical database rows and receipt HTML after two confirmations, full-shift refusal and a decline. See [Review 4](../README.md#review-4).
 - Simulated customer's acceptance / remaining gaps: Pending.
 - Real peer evidence is tracked separately in the [project record](../README.md#real-classmate-usability).
 - Each member's actual contribution and AI/starter help: Pending.
+
+### Prepared acceptance evidence
+
+The executed checks support the fictional expectations for pending submission, approved-only capacity, two-place limits, atomic decisions/history, refusal without added history and persisted receipt outcomes. Final simulated acceptance awaits the actual conversation. Personal walkthroughs, team ownership confirmation and real classmate evidence remain open.
 
 Keep proposed, agreed, implemented and checked distinct. A recorded agreement
 is not a passing test. A passing test is not evidence of a real human review.

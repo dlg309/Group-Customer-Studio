@@ -17,6 +17,7 @@ volunteer = Blueprint("volunteer", __name__, url_prefix="/shifts")
 def shifts():
     store = current_app.extensions["coordinator_store"]
     error = None
+    invalid_fields = ()
     status_code = 200
     if request.method == "POST":
         if not valid_csrf():
@@ -29,10 +30,24 @@ def shifts():
                 )
             except DecisionError as exc:
                 error, status_code = str(exc), exc.http_status
+                invalid_fields = {
+                    "Use a fictional volunteer label of 1 to 40 characters.": (
+                        "label",
+                    ),
+                    "Choose a shift from the list.": ("shift",),
+                    "This volunteer already has an active request for this shift.": (
+                        "label",
+                        "shift",
+                    ),
+                }.get(error, ())
             else:
                 return redirect(url_for(".receipt", request_id=request_id), code=303)
+    shift_totals, _ = store.dashboard("approved")
     return render_template(
-        "shifts.html", shifts=store.shifts(), error=error
+        "shifts.html",
+        shifts=shift_totals,
+        error=error,
+        invalid_fields=invalid_fields,
     ), status_code
 
 

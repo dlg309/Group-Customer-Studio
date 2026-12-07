@@ -19,7 +19,8 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 | [Team responsibilities](#owners-and-cross-review) | Ownership, implementation evidence and review assignments |
 | [Verification](#reproduce-the-checks) | Setup-independent checks and actual results |
 | [Reviews 2–4](#review-2) | Shared progress summaries and submission evidence |
-| [Anabhayan's contribution record](https://github.com/dlg309/Group-Customer-Studio/blob/087c3c5c9618d18a7b230938464d04acdbb18f73/MEMBER-A-HANDOFF.md) | Intake design, reported checks and dashboard cross-review |
+| [Anabhayan's contribution record](MEMBER-A-HANDOFF.md) | Intake design, reported checks and dashboard cross-review |
+| [Member B walkthrough](MEMBER-B-WALKTHROUGH.md) | Approval transaction, race, pattern decision and receipt/history explanation |
 | [Jasdeep's contribution record](MEMBER-C-RECEIPT.md) | Receipt design, implementation and his reported Mac checks |
 | [Team demo](#live-demo-trace) | A complete intake → decision → receipt walkthrough |
 
@@ -27,9 +28,9 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 
 **Implemented and checked locally.** Intake validation and pending receipts, the coordinator queue and capacity controls, atomic decisions and history writes, and Jasdeep's receipt progression/history all run together. The State-pattern comparison is complete.
 
-**Integration revision.** Local branch `member-b/integration-review` combines the shared baseline `1b74a48`, Jasdeep's specification `cc4f00e`, his receipt implementation `b794d7b`, and integration checks/fixes at `f48f1ee`. This branch is published through the documentation revision `4997dc4`. Team approval remains pending. The remote also shows Anabhayan's intake work merged into `main` at `ca673e3`, and Jasdeep synchronized his branch with main at `1b67120`. This checkout's 67-test result applies to the B+C revision. Integration and verification of all three latest slices remain open.
+**Integration revision.** The integration branch combines current main at `476fdf4` (Anabhayan's intake and isolated scheduling prototype, Jasdeep's specification and receipt/history) with B's State comparison, coordinator boundary fix and group documents. The merged application passed all 73 tests locally. This finishing revision is being published and checked before merging into main.
 
-**Still open.** Bring Anabhayan's merged intake/availability improvements into the combined revision and verify the complete suite. The team must confirm ownership, complete the human cross-reviews and classmate usability evidence, record simulated acceptance, and supply each member's portfolio article URL.
+**Still open.** Each person completes their own walkthrough, teammates confirm ownership, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. Anabhayan's [isolated scheduling prototype](prototypes/harbor-week.html) remains a separate design exploration. The tested Flask workflow uses the three fixed shifts.
 
 ## Run in the VS Code terminal
 
@@ -76,8 +77,8 @@ The table distinguishes proposed ownership from evidence currently available in 
 
 | Member | Proposed responsibility | Recorded contribution | Cross-review |
 | --- | --- | --- | --- |
-| A · Anabhayan | Volunteer intake, availability and validation | Radio-based shift selection, stored availability, field-specific errors and intake tests at `5b2d99b`, merged into main | B's dashboard review is recorded in A's handoff. Pattern review remains pending. |
-| B · Diego G. | Coordinator dashboard, decision/capacity enforcement and integration | AI-assisted baseline, atomic transactions, coordinator tests, pattern comparison and B+C integration | C's receipt, history and durability |
+| A · Anabhayan | Volunteer intake, availability and validation | Radio-based shift selection, stored availability, field-specific errors and intake tests at `5b2d99b`, merged into the combined revision | B's dashboard review is recorded in A's handoff. Pattern review remains pending. |
+| B · Diego G. | Coordinator dashboard, decision/capacity enforcement and integration | AI-assisted baseline, atomic transactions, coordinator tests, pattern comparison and A+B+C integration | C's receipt, history and durability |
 | C · Jasdeep Nagra | Receipt, history retrieval and durability checks | Shared specification, receipt redesign, read-only history query, missing-request handling and receipt tests | A's intake and validation |
 
 The earlier brief assigns C broader shared rules/history writes. Jasdeep's proposed specification assigns C receipt/history reads and B the decision transaction. The integrated code follows the latter interface. Team agreement on that boundary remains pending.
@@ -86,7 +87,7 @@ A reviews B, B reviews C, and C reviews A. AI-assisted review evidence appears b
 
 ### Cross-review follow-up
 
-Anabhayan's handoff records three dashboard findings. Decision feedback returns focus/scroll to the top, a full shift still offers Confirm until the server refuses it, and repeated volunteer labels produce identical accessible button names across shifts. The team response and retests are pending. His proposed availability-only store query also awaits a decision. These are teammate technical observations. The real classmate task and retest record below remains open.
+Anabhayan's handoff records three dashboard findings. Decision feedback returns focus/scroll to the top, a full shift still offers Confirm until the server refuses it, and repeated volunteer labels produce identical accessible button names across shifts. The team response and observed human retests are pending. His proposed availability-only store query also awaits a decision. These are teammate technical observations. The real classmate task and retest record below remains open.
 
 ## Reproduce the checks
 
@@ -99,7 +100,7 @@ Run these in a second terminal from the repository root.
 .\.venv\Scripts\python -m pytest -q
 .\.venv\Scripts\ruff check .
 .\.venv\Scripts\ruff format --check .
-npx --yes prettier@3.6.2 --check harbor_helpers/static/coordinator.css
+npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
 ```
 
 ### macOS and Linux checks
@@ -109,7 +110,7 @@ npx --yes prettier@3.6.2 --check harbor_helpers/static/coordinator.css
 .venv/bin/python -m pytest -q
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
-npx --yes prettier@3.6.2 --check harbor_helpers/static/coordinator.css
+npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
 ```
 
 The prepared Codex Windows checkout stores its browser inside `.venv/browsers`. In that checkout, use the following environment before running pytest. A fresh setup uses the standard Playwright install commands above.
@@ -123,27 +124,27 @@ $env:TMP = $env:TEMP
 
 | Evidence | Actual result |
 | --- | --- |
-| Combined Windows suite at `f48f1ee` | 67 pytest cases passed, including Chromium flows, races, rollback, receipt history and the pattern comparison |
+| Complete A+B+C Windows suite | 73 pytest cases passed, including Chromium flows, races, rollback, receipt history and the pattern comparison |
 | Code and CSS checks | Ruff lint/format and Prettier passed. CSS has an LF checkout rule for cross-platform consistency. |
 | Restart check | Independent Flask processes produced identical stored rows and pending/confirmed/declined receipt HTML |
 | Jasdeep's Mac checks | 33 passing tests and manual mobile/keyboard/restart evidence, reported in his [contribution record](MEMBER-C-RECEIPT.md#automated-checks) |
 | Jasdeep's receipt branch CI | [Successful GitHub Actions run](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47702198632) |
 | Published B+C/documentation revision CI | [Successful run for 4997dc4](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47728057148) |
-| Latest A+B+C revision | Integration and combined verification pending |
+| Latest A+B+C revision | 73 local cases, Ruff and both CSS checks passed. Publication/CI tracked below. |
 
-Pytest reported one dependency deprecation warning. The [CI workflow](.github/workflows/checks.yml) runs the complete suite, Ruff and CSS formatting. Its current display name is “Coordinator checks”.
+Pytest reported one dependency deprecation warning. The [CI workflow](.github/workflows/checks.yml) runs the complete suite, Ruff and CSS formatting. Its display name is “Harbor Helpers checks”.
 
 ## Review 2
 
 - **What changed.** Established the stored intake → pending receipt → coordinator queue workflow with validation, capacity summaries and permitted decisions. The shared baseline supplied the initial implementation.
 - **What was checked.** Intake tests covered invalid/duplicate requests and pending creation. Decision tests covered confirmation, decline, capacity limits and rollback. The later [pattern comparison](#state-pattern-comparison) records the actual alternatives and retention decision.
-- **What's next.** Confirm the shared contract and contribution records, integrate Anabhayan's published revision, and complete the remaining human cross-reviews.
+- **What's next.** Confirm the shared contract and contribution records, review Anabhayan's integrated revision, and complete the remaining human cross-reviews.
 
 ## Review 3
 
 - **What changed.** Integrated Jasdeep's receipt/history branch with the coordinator transaction and shared specification. The receipt displays the same persisted decision and its ordered events.
-- **What was checked.** The combined original suite passed 33 tests. After the State experiment and coordinator boundary fix, 67 tests passed. Coverage includes full-shift refusal, competing approvals, stale forms, receipt history and restart persistence.
-- **What's next.** Combine the latest A+B+C changes, rerun the integrated checks, and record the simulated-customer change decision and actual classmate observation.
+- **What was checked.** The combined original suite passed 33 tests. After the State experiment, coordinator boundary fix and latest intake integration, 73 tests passed. Coverage includes full-shift refusal, competing approvals, stale forms, receipt history and restart persistence.
+- **What's next.** Review the complete integrated revision, and record the simulated-customer change decision and actual classmate observation.
 
 ## Review 4
 
@@ -159,7 +160,7 @@ Reviewed December 6 using [Jasdeep's receipt commit](https://github.com/dlg309/G
 - Both views use the same database and `STATUS_LABELS`. B's `transition()` commits status and history together under `BEGIN IMMEDIATE`. C's receipt reads those committed events by request ID and orders by event ID. Its history stays consistent even if timestamp values are out of chronological order.
 - C's UI handles pending, confirmed, declined, missing history and invalid links. Receipt tests verify cross-request isolation, reopening persistence and mobile/keyboard operation. The combined original suite passed all 33 tests.
 - A related B-side defect was found and fixed. A coordinator POST with ID `9223372036854775808` previously overflowed SQLite's integer binding. It now returns a helpful 404, matching C's receipt boundary. The regression test verifies the pending queue remains intact.
-- The final suite has 67 passing cases, including 33 shared pattern expectations and the additional coordinator boundary case. The existing approval race, history rollback, stale-tab refusal and receipt checks all pass together.
+- The B+C suite had 67 passing cases, including 33 shared pattern expectations and the additional coordinator boundary case. The existing approval race, history rollback, stale-tab refusal and receipt checks all pass together.
 - Independent Flask processes using a temporary database produced identical stored rows and pending, confirmed and declined receipt HTML after restart. Windows checkout converted the shared CSS to CRLF and failed Prettier's default check. CSS now has an explicit LF checkout rule, and Prettier passes.
 
 ### State pattern comparison
@@ -176,7 +177,22 @@ The team's single [customer notes](customer-kit/CUSTOMER-NOTES.md) hold discover
 
 ## Real classmate usability
 
-Actual observations are pending. Record an uncoached task, what happened, the GitHub issue, the owner's response, a meaningful fix and the observed retest here. Include dates and revision links when evidence exists.
+Actual uncoached observations are pending. Anabhayan's technical cross-review above is recorded separately.
+
+Give a classmate this task without describing the controls: “Using an invented label, request a shift and tell me whether you have a place. Then act as the local coordinator, decide the request and find its updated receipt.”
+
+Record the session below from their actual behavior. After an observed problem has a linked issue and meaningful fix, repeat the same task and record the outcome.
+
+| Session field | Actual evidence |
+| --- | --- |
+| Date, tester alias and tested revision | Pending |
+| Task completion, elapsed time and help requested | Pending |
+| Expected result and observed difficulty | Pending |
+| GitHub issue and owner's response | Pending |
+| Fix commit and relevant checks | Pending |
+| Retest date, revision and observed result | Pending |
+
+The technical defects already found and automated checks do not establish that this classmate session happened.
 
 | Evidence | Status |
 | --- | --- |
