@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harbor Helpers | Weekly scheduling</title>
+  <link rel="stylesheet" href="../harbor_helpers/static/coordinator.css">
+  <link rel="stylesheet" href="../harbor_helpers/static/volunteer-intake.css">
+</head>
+<body>
+<section id="harbor-week" aria-label="Harbor Helpers scheduling prototype">
+  <style>
+    #harbor-week {--line:#c6d4c9}
+    #harbor-week [hidden] {display:none!important}
+    #harbor-week .schedule-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-top:1.25rem}
+    #harbor-week .schedule-fields label {display:grid;gap:.35rem;font-weight:700}
+    #harbor-week select {min-width:0;min-height:2.75rem;padding:.55rem .7rem;border:1px solid #748a7e;border-radius:.3rem;background:#fcfcf7;color:inherit;font:inherit;font-weight:400}
+    #harbor-week .schedule-calendar {margin-top:2.5rem}
+    #harbor-week .toolbar,#harbor-week .actions {display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
+    #harbor-week .toolbar {justify-content:space-between;margin-bottom:.75rem}
+    #harbor-week .toolbar nav {margin:0}
+    #harbor-week .calendar-scroll {overflow:auto}
+    #harbor-week .calendar {display:grid;grid-template-columns:var(--columns);min-width:calc(3.5rem + var(--week-width));border:1px solid var(--line)}
+    #harbor-week .heading {padding:.45rem;text-align:center;background:#f7faf8;min-height:2.25rem;border-bottom:1px solid var(--line)}
+    #harbor-week .hours > div {height:80px;padding:.25rem;color:#49635d;white-space:nowrap;font-size:.8rem}
+    #harbor-week .day {position:relative;height:640px;border-left:1px solid var(--line)}
+    #harbor-week .hour-line {height:80px;border-top:1px solid var(--line);pointer-events:none}
+    #harbor-week .hour-line:first-child {border-top:0}
+    #harbor-week .event {position:absolute;display:grid;grid-auto-rows:max-content;align-content:start;align-items:start;gap:1px;text-align:left;min-height:0;overflow:hidden;overflow-wrap:anywhere;padding:3px 4px;border:1px solid var(--event-line);border-inline-start-width:3px;border-radius:2px;background:var(--event-bg);color:#193c39;font-size:.77rem;font-weight:400;line-height:1.15}
+    #harbor-week .event.is-pending {border-style:dashed}
+    #harbor-week .event strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #harbor-week .event:focus-visible {outline-offset:-2px}
+    #harbor-week .pantry {--event-bg:#e7f1e8;--event-line:#4f7759}
+    #harbor-week .garden {--event-bg:#e7eff4;--event-line:#4d7488}
+    #harbor-week .supply {--event-bg:#f5eee1;--event-line:#8e733e}
+    #harbor-week .mobile-day {display:none}
+    #harbor-week dialog {width:min(28rem,calc(100% - 2rem));max-height:calc(100% - 2rem);border:1px solid var(--line);border-radius:.6rem;color:#193c39;padding:1.25rem}
+    #harbor-week dialog::backdrop {background:#172d2352}
+    #harbor-week .dialog-copy {margin-bottom:.75rem}
+    #harbor-week .dialog-status:empty {display:none}
+    @media(max-width:700px) {
+      #harbor-week .calendar {grid-template-columns:3.5rem minmax(var(--day-width),1fr);min-width:calc(3.5rem + var(--day-width))}
+      #harbor-week .other-day {display:none}
+      #harbor-week .mobile-day {display:block}
+    }
+    @media(max-width:42rem) {#harbor-week .schedule-fields {grid-template-columns:1fr}}
+  </style>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast"><div class="wrap mast-inner">
+    <strong>Harbor Helpers</strong>
+    <nav aria-label="Main navigation">
+      <a href="#volunteer" data-view="volunteer" aria-current="page">Request a shift</a>
+      <a href="#coordinator" data-view="coordinator">Coordinator dashboard</a>
+    </nav>
+    <span>Local demo · Fictional volunteers</span>
+  </div></header>
+  <main class="wrap" id="main" tabindex="-1">
+    <section class="volunteer-intake" data-panel="volunteer" aria-labelledby="intake-title">
+      <header class="intake-heading">
+        <h1 id="intake-title">Request a shift</h1>
+        <p>Choose where you’d like to help. A coordinator will review your request.</p>
+      </header>
+      <form id="week-intake">
+        <p class="intake-error" id="week-volunteer-error" role="alert" tabindex="-1" hidden></p>
+        <fieldset aria-describedby="shift-hint">
+          <legend>Choose a shift</legend>
+          <p id="shift-hint">Availability reflects confirmed places. You can still request a full shift.</p>
+          <div class="shift-options"></div>
+        </fieldset>
+        <div class="intake-details">
+          <label for="volunteer">Fictional volunteer label</label>
+          <input id="volunteer" name="volunteer_label" required maxlength="40" aria-describedby="label-hint">
+          <p id="label-hint">Use an invented label with 1–40 characters.</p>
+          <div class="schedule-fields">
+            <label>Date <select name="date"></select></label>
+            <label>Start time <select name="start" required></select></label>
+            <label>End time <select name="end" required></select></label>
+          </div>
+          <div class="intake-submit">
+            <p>Requests start as <strong>Pending review</strong>. Submitting reserves no place.</p>
+            <button type="submit">Submit request</button>
+          </div>
+        </div>
+      </form>
+    </section>
+    <section data-panel="receipt" hidden>
+      <h1 id="week-receipt-title" tabindex="-1"></h1>
+      <section class="card intake" aria-label="Request receipt">
+        <h2 id="week-receipt-activity"></h2>
+        <p id="week-receipt-name"></p>
+        <strong class="status pending">Pending review</strong>
+        <p>Awaiting a coordinator decision. No place is reserved.</p>
+      </section>
+    </section>
+    <section id="coordinator" data-panel="coordinator" hidden>
+      <h1>Coordinator dashboard</h1>
+      <section aria-labelledby="capacity">
+        <h2 id="capacity">Shift capacity</h2>
+        <div class="cards"></div>
+      </section>
+      <section class="schedule-calendar" aria-labelledby="week-calendar-title">
+      <div class="toolbar">
+        <div>
+          <h2 id="week-calendar-title">Weekly schedule</h2>
+          <p class="hint week-label"></p>
+          <p class="hint">Capacity cards show the fewest places open during the displayed week.</p>
+        </div>
+        <nav aria-label="Change calendar week">
+          <button class="secondary" type="button" data-week="-1">Previous week</button>
+          <button class="secondary" type="button" data-week="1">Next week</button>
+        </nav>
+      </div>
+      <label class="mobile-day">Day <select class="day-picker" aria-label="Calendar day"></select></label>
+      <div class="calendar-scroll"><div class="calendar" aria-label="Scheduled volunteer requests"></div></div>
+      </section>
+      <section id="queue" tabindex="-1" aria-labelledby="queue-title">
+        <h2 id="queue-title">Request queue</h2>
+        <p class="hint">Only confirmed requests use a place.</p>
+        <nav aria-label="Filter requests by status">
+          <a href="#queue" data-filter="All">All</a>
+          <a href="#queue" data-filter="Pending review" aria-current="page">Pending review</a>
+          <a href="#queue" data-filter="Confirmed">Confirmed</a>
+          <a href="#queue" data-filter="Declined">Declined</a>
+        </nav>
+        <p class="notice" id="week-coordinator-status" role="status" hidden></p>
+        <ul class="requests"></ul>
+        <p class="empty" hidden></p>
+      </section>
+    </section>
+    <dialog aria-labelledby="week-dialog-title">
+      <h3 id="week-dialog-title"></h3>
+      <div class="dialog-copy"></div>
+      <p class="notice dialog-status" role="status"></p>
+      <div class="actions dialog-actions"></div>
+    </dialog>
+  </main>
+  <script>
+    (() => {
+      const root = document.getElementById("harbor-week");
+      const activities = {pantry:"Pantry packing", garden:"Garden crew", supply:"Supply sorting"};
+      const weekStart = Date.UTC(2026, 11, 7);
+      const oneDay = 86400000;
+      const capacity = 2;
+      const events = [
+        {id:1, day:0, start:540, end:660, name:"Finch", activity:"pantry", status:"Confirmed"},
+        {id:2, day:0, start:570, end:690, name:"Lark", activity:"pantry", status:"Pending review"},
+        {id:3, day:0, start:660, end:780, name:"Wren", activity:"garden", status:"Confirmed"},
+        {id:4, day:1, start:660, end:780, name:"Tern", activity:"supply", status:"Pending review"},
+        {id:5, day:3, start:780, end:900, name:"Heron", activity:"garden", status:"Confirmed"},
+        {id:6, day:4, start:600, end:720, name:"Robin", activity:"supply", status:"Pending review"},
+        {id:7, day:7, start:540, end:660, name:"Puffin", activity:"pantry", status:"Confirmed"},
+        {id:8, day:0, start:600, end:660, name:"Kestrel", activity:"pantry", status:"Confirmed"}
+      ];
+      const dayFormat = new Intl.DateTimeFormat("en-US", {weekday:"short", month:"short", day:"numeric", timeZone:"UTC"});
+      const date = (day) => dayFormat.format(new Date(weekStart + day * oneDay));
+      const time = (minutes) => (Math.floor(minutes / 60) % 12 || 12) + ":" + String(minutes % 60).padStart(2,"0") + (minutes < 720 ? " AM" : " PM");
+      const range = (request) => time(request.start) + "–" + time(request.end);
+      const form = root.querySelector("#week-intake");
+      const fields = form.elements;
+      const volunteerError = root.querySelector("#week-volunteer-error");
+      const coordinatorStatus = root.querySelector("#week-coordinator-status");
+      const queue = root.querySelector(".requests");
+      const filters = root.querySelectorAll("[data-filter]");
+      const calendar = root.querySelector(".calendar");
+      const picker = root.querySelector(".day-picker");
+      const dialog = root.querySelector("dialog");
+      const dialogTitle = dialog.querySelector("h3");
+      const dialogCopy = dialog.querySelector(".dialog-copy");
+      const dialogActions = dialog.querySelector(".dialog-actions");
+      const dialogStatus = dialog.querySelector(".dialog-status");
+      let week = 0;
+      let mobileDay = 0;
+      let filter = "Pending review";
+      let returnFocus = null;
+
+      function fillOptions(select, choices, previous = select.value) {
+        select.replaceChildren(...choices.map(([value, label]) => new Option(label, value)));
+        if (choices.some(([value]) => String(value) === previous)) select.value = previous;
+      }
+
+      function occupiedAt(request, minute) {
+        return events.filter((event) => event.id !== request.id && event.status === "Confirmed" &&
+          event.day === request.day && event.activity === request.activity && event.start <= minute && event.end > minute).length;
+      }
+
+      function peakOccupied(request) {
+        let peak = 0;
+        for (let minute = request.start; minute < request.end; minute += 30) {
+          peak = Math.max(peak, occupiedAt(request, minute));
+        }
+        return peak;
+      }
+
+      const starts = Array.from({length:15}, (_, index) => 480 + index * 30);
+      const endsFor = (start) => [60,90,120].map((duration) => start + duration).filter((end) => end <= 960);
+
+      function updateForm() {
+        const days = Array.from({length:14}, (_, index) => index);
+        fillOptions(fields.date, days.map((day) => [day, date(day)]));
+        fillOptions(fields.start, starts.map((start) => [start,time(start)]));
+        fillOptions(fields.end, endsFor(Number(fields.start.value)).map((end) => [end,time(end)]));
+        for (const activity of Object.keys(activities)) {
+          const open = capacity - peakOccupied({activity, day:Number(fields.date.value), start:Number(fields.start.value), end:Number(fields.end.value)});
+          root.querySelector("#shift-availability-" + activity).textContent = (open === 0 ? "Full · " : "") + open + " of 2 places open";
+        }
+      }
+
+      function action(label, onClick, secondary = false) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        if (secondary) button.className = "secondary";
+        button.addEventListener("click", onClick);
+        return button;
+      }
+
+      function openDetails(title, request, actions, note) {
+        returnFocus = document.activeElement;
+        dialogTitle.textContent = title;
+        const description = document.createElement("p");
+        description.textContent = [request.name, activities[request.activity], date(request.day), range(request), request.status].join(" · ");
+        dialogCopy.replaceChildren(description);
+        if (note) {
+          const paragraph = document.createElement("p");
+          paragraph.textContent = note;
+          dialogCopy.append(paragraph);
+        }
+        dialogStatus.textContent = "";
+        dialogActions.replaceChildren(...actions, action("Close", () => dialog.close(), true));
+        dialog.showModal();
+      }
+
+      form.addEventListener("change", (event) => {
+        if (event.target.tagName === "SELECT") updateForm();
+      });
+
+      function showIntakeError(message) {
+        volunteerError.textContent = message;
+        volunteerError.hidden = false;
+        fields.volunteer_label.setAttribute("aria-invalid", "true");
+        fields.volunteer_label.setAttribute("aria-describedby", "label-hint week-volunteer-error");
+        volunteerError.focus();
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const name = fields.volunteer_label.value.trim();
+        if (!name) {
+          showIntakeError("Use a fictional volunteer label of 1 to 40 characters.");
+          return;
+        }
+        const request = {id:Math.max(...events.map(({id}) => id)) + 1, name, activity:fields.activity.value, day:Number(fields.date.value),
+          start:Number(fields.start.value), end:Number(fields.end.value), status:"Pending review"};
+        const duplicate = events.some((event) => event.status !== "Declined" && event.name.toLowerCase() === name.toLowerCase() &&
+          event.activity === request.activity && event.day === request.day && event.start < request.end && event.end > request.start);
+        if (duplicate) {
+          showIntakeError("This volunteer already has an active request for this shift.");
+          return;
+        }
+        volunteerError.hidden = true;
+        fields.volunteer_label.removeAttribute("aria-invalid");
+        fields.volunteer_label.setAttribute("aria-describedby", "label-hint");
+        request.changedAt = new Date().toISOString();
+        events.push(request);
+        week = Math.floor(request.day / 7);
+        mobileDay = request.day % 7;
+        root.querySelector("#week-receipt-title").textContent = "Request #" + request.id;
+        root.querySelector("#week-receipt-activity").textContent = activities[request.activity];
+        root.querySelector("#week-receipt-name").textContent = request.name;
+        form.reset();
+        updateForm();
+        showPanel("receipt");
+        root.querySelector("#week-receipt-title").focus();
+      });
+
+      function packDay(requests) {
+        const positioned = [];
+        let group = [];
+        let laneEnds = [];
+        let groupEnd = 0;
+        const flush = () => {
+          positioned.push(...group.map((item) => ({...item, lanes:laneEnds.length})));
+          group = [];
+          laneEnds = [];
+          groupEnd = 0;
+        };
+        for (const request of requests.sort((a,b) => a.start - b.start || b.end - a.end)) {
+          if (request.start >= groupEnd) flush();
+          let lane = laneEnds.findIndex((end) => end <= request.start);
+          if (lane < 0) lane = laneEnds.length;
+          laneEnds[lane] = request.end;
+          groupEnd = Math.max(groupEnd,request.end);
+          group.push({request,lane});
+        }
+        flush();
+        return positioned;
+      }
+
+      function inspect(request) {
+        const actions = request.status === "Pending review" ? [
+          action("Confirm", () => decide(request, "Confirmed")),
+          action("Decline", () => decide(request, "Declined"), true)
+        ] : [];
+        openDetails("Volunteer request", request, actions);
+      }
+
+      function decide(request, status) {
+        if (status === "Confirmed" && peakOccupied(request) >= capacity) {
+          const notice = dialog.open ? dialogStatus : coordinatorStatus;
+          notice.classList.add("error");
+          notice.hidden = false;
+          notice.textContent = "Shift full. Request #" + request.id + " is still pending review.";
+          return;
+        }
+        const origin = dialog.open ? calendar : queue;
+        request.status = status;
+        request.changedAt = new Date().toISOString();
+        if (dialog.open) dialog.close();
+        coordinatorStatus.hidden = false;
+        coordinatorStatus.classList.remove("error");
+        coordinatorStatus.textContent = "Request #" + request.id + " " + status.toLowerCase() + ".";
+        renderDashboard();
+        updateForm();
+        const focusTarget = origin.querySelector('[data-event="' + request.id + '"]') ||
+          root.querySelector('#queue [aria-current="page"]');
+        focusTarget.focus();
+      }
+
+      function renderCapacity() {
+        root.querySelector(".cards").innerHTML = Object.entries(activities).map(([activity,name]) => {
+          const days = Array.from({length:7}, (_, index) => week * 7 + index);
+          const confirmed = Math.max(...days.map((day) => peakOccupied({day,activity,start:480,end:960})));
+          const pending = events.filter((event) => days.includes(event.day) && event.activity === activity &&
+            event.status === "Pending review").length;
+          return '<article class="card" aria-label="' + name + '"><div class="card-title"><h3>' + name + '</h3>' +
+            (confirmed === capacity ? '<strong class="status pending">Full</strong>' : '') +
+            '</div><p class="places"><b>' + (capacity - confirmed) + '</b> / 2 places open</p>' +
+            '<progress value="' + confirmed + '" max="2" aria-label="Places confirmed for ' + name + '"></progress>' +
+            '<p class="counts">' + confirmed + ' confirmed · ' + pending + ' pending review</p></article>';
+        }).join("");
+      }
+
+      function renderQueue() {
+        const rows = events.filter((request) => filter === "All" || request.status === filter);
+        const empty = root.querySelector("#queue .empty");
+        const statusClass = {"Pending review":"pending", "Confirmed":"approved", "Declined":"rejected"};
+        queue.replaceChildren();
+        queue.hidden = !rows.length;
+        empty.hidden = Boolean(rows.length);
+        empty.textContent = filter === "Pending review" ? "No requests pending review." : "No " +
+          (filter === "All" ? "" : filter.toLowerCase() + " ") + "requests.";
+        if (!rows.length && filter === "Pending review") {
+          const link = document.createElement("a");
+          link.href = "#volunteer";
+          link.textContent = "Request a shift";
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            showPanel("volunteer");
+          });
+          empty.append(" ",link," to add one to this queue.");
+        }
+        for (const request of rows) {
+          const row = document.createElement("li");
+          const pending = request.status === "Pending review";
+          const changedAt = request.changedAt || "2026-12-06T23:33:00.000Z";
+          row.setAttribute("aria-label", "Request " + request.id + " for " + request.name);
+          row.innerHTML = '<div><span class="rid">Request #' + request.id + '</span><h3></h3></div>' +
+            '<span>' + activities[request.activity] + '</span><div><span class="status ' + statusClass[request.status] +
+            '">' + request.status + '</span><small class="history">' + (pending ? "Submitted" : "Decided") +
+            ' <time datetime="' + changedAt + '">' + changedAt.slice(0,16).replace("T"," ") + ' UTC</time></small></div>';
+          row.querySelector("h3").textContent = request.name;
+          if (pending) {
+            const controls = document.createElement("form");
+            const confirm = action("Confirm", () => decide(request,"Confirmed"));
+            const decline = action("Decline", () => decide(request,"Declined"), true);
+            confirm.setAttribute("aria-label", "Confirm " + request.name);
+            decline.setAttribute("aria-label", "Decline " + request.name);
+            controls.append(confirm,decline);
+            row.append(controls);
+          } else {
+            const final = document.createElement("span");
+            final.className = "hint";
+            final.textContent = "Decision final";
+            row.append(final);
+          }
+          queue.append(row);
+        }
+      }
+
+      function renderDashboard() {
+        renderCapacity();
+        renderCalendar();
+        renderQueue();
+      }
+
+      function renderCalendar() {
+        const first = week * 7;
+        const days = Array.from({length:7}, (_, index) => first + index);
+        root.querySelector(".week-label").textContent = date(first) + " – " + date(first + 6) + " · Eastern time";
+        fillOptions(picker, days.map((day,index) => [index,date(day)]), String(mobileDay));
+        const packed = days.map((day) => packDay(events.filter((request) => request.day === day && request.status !== "Declined")));
+        const widths = packed.map((requests) => Math.max(104, ...requests.map(({lanes}) => lanes * 92)));
+        calendar.style.setProperty("--columns", "3.5rem " + widths.map((width) => "minmax(" + width + "px,1fr)").join(" "));
+        calendar.style.setProperty("--week-width",widths.reduce((total,width) => total + width,0) + "px");
+        calendar.style.setProperty("--day-width",widths[mobileDay] + "px");
+        calendar.replaceChildren();
+        const timeHeading = document.createElement("div");
+        timeHeading.className = "heading";
+        timeHeading.textContent = "Time";
+        calendar.append(timeHeading);
+        days.forEach((day,index) => {
+          const heading = document.createElement("div");
+          heading.className = "heading" + (index === mobileDay ? "" : " other-day");
+          heading.textContent = date(day);
+          calendar.append(heading);
+        });
+        const hours = document.createElement("div");
+        hours.className = "hours";
+        for (let hour = 8; hour < 16; hour++) {
+          const tick = document.createElement("div");
+          tick.textContent = time(hour * 60);
+          hours.append(tick);
+        }
+        calendar.append(hours);
+        packed.forEach((requests,index) => {
+          const column = document.createElement("section");
+          column.className = "day" + (index === mobileDay ? "" : " other-day");
+          column.setAttribute("aria-label",date(days[index]));
+          column.innerHTML = '<div class="hour-line" aria-hidden="true"></div>'.repeat(8);
+          for (const {request,lane,lanes} of requests) {
+            const button = action("", () => inspect(request));
+            button.dataset.event = request.id;
+            button.className = "event " + request.activity + (request.status === "Pending review" ? " is-pending" : "");
+            button.style.top = ((request.start - 480) / 480 * 100) + "%";
+            button.style.height = "calc(" + ((request.end - request.start) / 480 * 100) + "% - 2px)";
+            button.style.left = "calc(" + (lane / lanes * 100) + "% + 1px)";
+            button.style.width = "calc(" + (100 / lanes) + "% - 2px)";
+            for (const [tag,content] of [["strong",request.name],["span",activities[request.activity]],
+              ["span",range(request)],["span",request.status]]) {
+              const line = document.createElement(tag);
+              line.textContent = content;
+              button.append(line);
+            }
+            column.append(button);
+          }
+          calendar.append(column);
+        });
+      }
+
+      function showPanel(view) {
+        root.querySelectorAll("[data-view]").forEach((toggle) => {
+          if (toggle.dataset.view === (view === "receipt" ? "volunteer" : view)) toggle.setAttribute("aria-current","page");
+          else toggle.removeAttribute("aria-current");
+        });
+        root.querySelectorAll("[data-panel]").forEach((panel) => {panel.hidden = panel.dataset.panel !== view;});
+        if (view === "coordinator") renderDashboard();
+      }
+
+      root.querySelectorAll("[data-view]").forEach((link) => link.addEventListener("click", (event) => {
+        event.preventDefault();
+        showPanel(link.dataset.view);
+        root.querySelector("#main").focus();
+      }));
+      filters.forEach((link) => link.addEventListener("click", (event) => {
+        event.preventDefault();
+        filter = link.dataset.filter;
+        filters.forEach((item) => item.removeAttribute("aria-current"));
+        link.setAttribute("aria-current","page");
+        coordinatorStatus.hidden = true;
+        renderQueue();
+      }));
+      root.querySelectorAll("[data-week]").forEach((button) => button.addEventListener("click", () => {
+        week += Number(button.dataset.week);
+        renderDashboard();
+      }));
+      picker.addEventListener("change", () => {
+        mobileDay = Number(picker.value);
+        renderCalendar();
+      });
+      dialog.addEventListener("close", () => {
+        if (returnFocus?.isConnected && dialog.contains(document.activeElement)) returnFocus.focus();
+      });
+      root.querySelector(".shift-options").innerHTML = Object.entries(activities).map(([activity,name]) =>
+        '<label class="shift-option"><input type="radio" name="activity" value="' + activity + '" required ' +
+        'aria-labelledby="shift-name-' + activity + '" aria-describedby="shift-availability-' + activity + '">' +
+        '<span class="shift-name" id="shift-name-' + activity + '">' + name + '</span>' +
+        '<span class="shift-availability" id="shift-availability-' + activity + '"></span></label>'
+      ).join("");
+      updateForm();
+    })();
+  </script>
+</section>
+</body>
+</html>

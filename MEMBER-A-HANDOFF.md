@@ -59,6 +59,12 @@ The current validation feedback maps stable baseline messages to fields. If the 
 
 **Integration.** Jasdeep’s receipt branch and Anabhayan’s work both touch `base.html`, `volunteer.py`, and `tests/test_browser.py`. Preserve both changes and verify them together after the team selects the revision. Approval for the store method, CI edit, and broader scope is pending.
 
+## Future improvement · Weekly scheduling
+
+The [isolated scheduling prototype](prototypes/harbor-week.html) uses fictional data. Volunteers can compare dated time slots and see which are full before selecting. Coordinators can scan a weekly grid, inspect the requests for a specific shift, and try simulated decisions. On mobile, the coordinator view shows the selected day.
+
+If approved, start by adding start and end timestamps to the three existing shifts and feed both screens from one weekly query. Keep current shift IDs, CSRF, request routes, and the server-side confirmation rule. Recurring shifts would need separate occurrence IDs so capacity and duplicate checks apply to the right date. The prototype has no app or database integration.
+
 ## Individual contribution and presentation
 
 **Individual contribution.** I redesigned volunteer intake, displayed confirmed-only availability, improved accessible validation, expanded intake coverage, and cross-reviewed Diego’s dashboard. The route continues to use the team’s submission and receipt workflow.
