@@ -3,7 +3,7 @@
 **Course:** NJIT FA26-IS218003 · Group Customer Studio  
 **Customer:** Luis Rivera, fictional volunteer coordinator  
 **Repository:** [Group-Customer-Studio](https://github.com/dlg309/Group-Customer-Studio)  
-**Status:** Review 1 planning consolidation — revised ownership proposed for team review (December 6, 2026)  
+**Status:** Shared scope and technical plan. Local integration is checked. Ownership and customer agreements await team review (December 6, 2026).  
 **Existing baseline:** [`1b74a48`](https://github.com/dlg309/Group-Customer-Studio/commit/1b74a48e8b6fc8b858590a03225c46ea96de1f7d)
 
 ## Project record and planning history
@@ -39,7 +39,7 @@ Harbor Helpers needs a small system that distinguishes a volunteer's interest in
 
 ### Scope boundaries
 
-Use exactly three fixed synthetic shifts, each with two places. Existing fixture labels are Pantry packing, Garden crew and Supply sorting. No shift creation, calendars, notifications, email, real contact information, live opportunities, payments, cancellation, external integrations or complex accounts. A separate marketing homepage, separate history screens and advanced analytics are not required. A compact history section on the existing receipt is proposed. A publicly accessible application would require coordinator-only server-side permissions and a private queue; those features are outside the proposed local-demo scope. The public GitHub repository does not make the local Flask service public.
+Use exactly three fixed synthetic shifts, each with two places. Existing fixture labels are Pantry packing, Garden crew and Supply sorting. The local workflow includes intake, coordinator decisions and a receipt with stored history. Scope excludes shift creation, calendars, notifications, email, real contact information, live opportunities, payments, cancellation, external integrations and complex accounts. Public access requires coordinator-only server-side permissions and a private queue. The current runtime is a trusted local demo.
 
 ### Proposed user flows and design comparison
 
@@ -61,7 +61,7 @@ Use exactly three fixed synthetic shifts, each with two places. Existing fixture
 | A — Existing compact receipt | Simple, already displays the stored current status and its meaning. | Limited information hierarchy; no visible history. |
 | B — Detailed receipt with status progression and history | Makes the request reference, current outcome and actual recorded events easier to understand. | Requires a scoped layout, a read-only history query and additional tests. |
 
-**Jasdeep (Member C) proposed direction:** Improve the existing receipt using the same branding and route, with a clear status summary, submitted/pending stage and one alternative terminal outcome (Confirmed or Declined), and actual history timestamps. Do not imply that a coordinator has actively begun reviewing a pending request, invent history, or present Confirmed and Declined as consecutive steps. Use accessible text and responsive layout; preserve the stored state and existing database. Compare against the baseline with actual checks and feedback. Final layout selection remains pending team review.
+**Jasdeep (Member C) original design proposal, now implemented locally:** Improve the existing receipt using the same branding and route, with a clear status summary, submitted/pending stage and one alternative terminal outcome (Confirmed or Declined), and actual history timestamps. Do not imply that a coordinator has actively begun reviewing a pending request, invent history, or present Confirmed and Declined as consecutive steps. Use accessible text and responsive layout; preserve the stored state and existing database. Compare against the baseline with actual checks and feedback. Team review of the integrated result remains pending.
 
 ### User stories and acceptance criteria (proposed for agreement)
 
@@ -130,7 +130,7 @@ The label must contain 1–40 characters after trimming surrounding whitespace. 
 
 Use parameterized SQL, foreign keys and an atomic transaction for status and history updates. The existing adapter uses `BEGIN IMMEDIATE` to serialize writers before checking capacity. Rejected operations must leave stored records unchanged. Use the same database for receipt and queue reads.
 
-Preserve `GET/POST /shifts/` (`volunteer_label`, `shift_id`, `csrf`), `GET /shifts/requests/<id>`, `GET /coordinator/` and the coordinator transition POST route. Preserve `submit`, `receipt`, `shifts`, `dashboard` and `transition` store behavior. A proposes extending the read-only shift information to include capacity/confirmed counts; C proposes read-only retrieval of receipt history using the existing history table. A, B and C should coordinate changes to shared routes, stylesheet and store interfaces. B owns complicated shared transaction or infrastructure fixes. Avoid a separate competing store or schema migration unless a verified need arises.
+Preserve `GET/POST /shifts/` (`volunteer_label`, `shift_id`, `csrf`), `GET /shifts/requests/<id>`, `GET /coordinator/` and the coordinator transition POST route. Preserve `submit`, `receipt`, `shifts`, `dashboard` and `transition` store behavior. A proposes extending the read-only shift information to include capacity/confirmed counts; C implemented read-only receipt/history retrieval using the existing history table. A, B and C should coordinate changes to shared routes, stylesheet and store interfaces. B owns complicated shared transaction or infrastructure fixes. Avoid a separate competing store or schema migration unless a verified need arises.
 
 ### Design pattern experiment
 
@@ -146,13 +146,13 @@ Preserve `GET/POST /shifts/` (`volunteer_label`, `shift_id`, `csrf`), `GET /shif
 
 ## 3. Development ownership and team process
 
-| Member | Proposed remaining implementation and checks | Cross-review |
+| Member | Proposed ownership and checks | Cross-review |
 | --- | --- | --- |
 | A — teammate (name to confirm) | Redesign the volunteer intake page and selectable shift cards; display database-backed availability; improve existing submission, validation and error feedback; check mobile and keyboard accessibility; expand intake route and browser tests; document design decisions and actual contributions. | B's coordinator dashboard, approval UX and pattern comparison. |
-| B — Diego G. | Refine the existing coordinator dashboard; maintain approval, decline and capacity enforcement; own complicated shared database/transaction fixes if needed; complete the State pattern experiment; run coordinator checks and support integration. Preserve and identify the initial baseline work already completed. | C's receipt, history retrieval and durability changes. |
-| C — Jasdeep Nagra | Redesign the existing receipt/status detail page; display actual stored status progression and history; improve read-only retrieval and missing-request error handling; verify persistence; check mobile and keyboard accessibility; expand receipt route, database and browser tests; document design decisions and actual contributions. Jasdeep also contributed the shared specification. | A's intake and validation changes. |
+| B — Diego G. | Coordinator dashboard, approval/decline and capacity enforcement, atomic history writes, shared transaction fixes, the State pattern experiment and integration checks. Current evidence is linked from the README. | C's receipt, history retrieval and durability changes. |
+| C — Jasdeep Nagra | Receipt/status detail, stored progression/history reads, missing-request handling, persistence and receipt accessibility/tests. The receipt and shared specification are implemented, with evidence in the README and C's contribution record. | A's intake and validation changes. |
 
-This is a proposed division based on the original document and the existing baseline. B already built the shared foundation and provisional intake/store for integration; those commits must not be credited to A or C as newly authored work. The revised proposal assigns C both the receipt UI and read-only receipt/history retrieval. A owns intake and its read-only availability data; B owns shared decision transactions and complicated infrastructure fixes. A and C each have a user-facing workflow, backend reads or validation, accessibility and tests. B has lighter remaining implementation because of the existing baseline. Rebalance if needed; identical time or AI-credit consumption is not guaranteed. The revised assignment still requires team agreement.
+The team shares one application, schema and project record. Contribution credit follows the actual commits and reported checks. B supplied the initial shared foundation and provisional intake/store, and C added the receipt/history implementation and specification. A's proposed intake improvements await an identified revision. The earlier brief assigns C broader rules/history writes, while this proposal assigns C the reads and B the decision transaction. Team confirmation remains pending. Current implementation and review status lives in the [shared record](README.md#owners-and-cross-review).
 
 All members contribute research/design reasoning, functional code, tests, review of another member's work, integration and documentation. Use one shared repository and individual feature branches from the common baseline. Compare proposed design alternatives before implementing, compare actual diffs/tests before merging, and select the integrated version together. No requirement to duplicate an entire working application three times.
 
@@ -173,29 +173,9 @@ Use GitHub issues for actual observations, with task, expected/observed behavior
 
 ### Local checks and CI
 
-Windows setup is in the [README](README.md). Equivalent macOS setup from the repository root (use Python 3.11 where installed):
+The shared README provides [Windows and macOS/Linux setup](README.md#run-in-the-vs-code-terminal), [reproducible checks and actual results](README.md#reproduce-the-checks), and the [team demo](README.md#live-demo-trace). The workflow runs the entire project suite on pushes and pull requests.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m playwright install chromium
-python -m flask --app harbor_helpers init-demo
-python -m flask --app harbor_helpers run --host 127.0.0.1 --port 5182
-```
-
-Open `http://127.0.0.1:5182/shifts/` and `http://127.0.0.1:5182/coordinator/`. Run checks in another terminal with the same environment activated:
-
-```bash
-python -m pytest -q
-ruff check .
-ruff format --check .
-npx --yes prettier@3.6.2 --check harbor_helpers/static/coordinator.css
-```
-
-Node/npm is needed for the Prettier command. If new CSS files are added, include them in the formatting check and CI by agreement. The [existing GitHub Actions workflow](.github/workflows/checks.yml) runs Python 3.11, installs Chromium, and runs these checks on pushes and pull requests. Investigate failing checks, fix the cause and rerun the relevant checks before merging. Manual keyboard, actual server restart, human review and simulated acceptance evidence remain separate from automated CI.
-
-**Existing evidence:** Member B's README reports 22 passing local pytest cases, lint/format checks and manual browser/restart checks on the provisional baseline. The baseline [GitHub Actions run](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47594156971) succeeded; the specification branch checks also succeeded before this revision. This revision does not report new application tests. Review 1 plan peer review is also still pending.
+Current integration evidence includes intake, coordinator and receipt checks, the State-pattern comparison, race/rollback behavior and restart persistence. Human reviews and real classmate observations have their own status in the shared record.
 
 ## 5. Reviews and handoff
 
@@ -234,4 +214,4 @@ Each member's article links the actual app/run instructions, code, individual co
 
 **Checked:** Compared the written plan against the scenario requirements, current routes, store interfaces, existing README and configured CI. No new application tests or peer sessions were performed as part of this documentation draft.
 
-**Next:** Confirm the team contract and owners, link this plan from the README/customer notes, record actual customer and plan-review decisions, then implement the individual slices and update the shared review evidence.
+**Next:** Confirm the team contract and owners, publish the checked integration for review, attach A's actual contribution, and record the human review and simulated-customer evidence in the shared README and customer notes.

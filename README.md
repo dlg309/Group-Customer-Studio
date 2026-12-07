@@ -1,12 +1,40 @@
 # Harbor Helpers
 
-FA26-IS218003 · Group Customer Studio · Member B coordinator dashboard
+NJIT FA26-IS218003 · Group Customer Studio · Shared team project
 
-A trusted local coordinator reviews fictional shift requests. Use **Request a shift** to submit a synthetic request and **Coordinator dashboard** to decide it. The dashboard opens to the pending queue and shows how many places each shift still has. The [shared customer notes](customer-kit/CUSTOMER-NOTES.md#coordinator-handoff-contract) record the status mapping and proposed team interfaces.
+Harbor Helpers helps a fictional volunteer organization collect shift requests, review available places and communicate coordinator decisions. The complete workflow uses Flask, SQLite and server-rendered HTML with synthetic volunteer labels.
+
+1. A volunteer submits a request and receives a **Pending review** receipt.
+2. A coordinator confirms or declines the request using the shared queue.
+3. The volunteer revisits the receipt to see the stored result and status history.
+
+Pending requests reserve no places. Only confirmed requests consume capacity. A failed decision leaves the request, capacity and history intact.
+
+## Project documents
+
+| Document | Purpose |
+| --- | --- |
+| [Shared specification](SPEC.md) | Problem, scope, stories, architecture, design alternatives and proposed responsibilities |
+| [Customer notes](customer-kit/CUSTOMER-NOTES.md) | The team's single simulated-customer agreement, contract and open decisions |
+| [Team responsibilities](#owners-and-cross-review) | Ownership, implementation evidence and review assignments |
+| [Verification](#reproduce-the-checks) | Setup-independent checks and actual results |
+| [Reviews 2–4](#review-2) | Shared progress summaries and submission evidence |
+| [Jasdeep's contribution record](MEMBER-C-RECEIPT.md) | Receipt design, implementation and his reported Mac checks |
+| [Team demo](#live-demo-trace) | A complete intake → decision → receipt walkthrough |
+
+## Current project status
+
+**Implemented and checked locally.** Intake validation and pending receipts, the coordinator queue and capacity controls, atomic decisions and history writes, and Jasdeep's receipt progression/history all run together. The State-pattern comparison is complete.
+
+**Integration revision.** Local branch `member-b/integration-review` combines the shared baseline `1b74a48`, Jasdeep's specification `cc4f00e`, his receipt implementation `b794d7b`, and integration checks/fixes at `f48f1ee`. Publication and team approval of this combined branch remain pending.
+
+**Still open.** Member A's proposed intake/availability improvements need an identified revision. The team must confirm ownership, complete the human cross-reviews and classmate usability evidence, record simulated acceptance, and supply each member's portfolio article URL.
 
 ## Run in the VS Code terminal
 
-From the repository root, use Python 3.11 and PowerShell.
+Use Python 3.11. Run commands from this repository's root. Node.js/npm is needed for the CSS formatting check.
+
+### Windows PowerShell
 
 ```powershell
 python -m venv .venv
@@ -15,34 +43,51 @@ python -m venv .venv
 .\.venv\Scripts\python -m flask --app harbor_helpers run --host 127.0.0.1 --port 5182
 ```
 
-Open the [local coordinator dashboard](http://127.0.0.1:5182/coordinator/). The initializer creates three two-place shifts and four synthetic pending requests. Running it again preserves decisions in `instance/harbor-demo.sqlite3`. Keep this demo on loopback. Public deployment requires server-side coordinator authorization and a private queue.
+### macOS and Linux
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m flask --app harbor_helpers init-demo
+.venv/bin/python -m flask --app harbor_helpers run --host 127.0.0.1 --port 5182
+```
+
+Open [Request a shift](http://127.0.0.1:5182/shifts/) or the [Coordinator dashboard](http://127.0.0.1:5182/coordinator/). The header connects both flows. Submission redirects to a persistent request receipt.
+
+Initialization creates three shifts with two places each and four synthetic pending requests. Repeating initialization preserves existing records in `instance/harbor-demo.sqlite3`. Every teammate has a local demo database. Shared application code lives in this repository.
+
+The demo runs on loopback with fictional data. Public access requires server-side coordinator authorization and a private queue. Payments, notifications, real personal data and external integrations are outside the current scope.
+
+## How the parts work together
+
+| Workflow | Entry point | Shared operation | Result |
+| --- | --- | --- | --- |
+| Intake | `GET/POST /shifts/` | `submit()` validates and writes request plus initial history | Pending receipt with a generated request ID |
+| Coordinator review | `GET /coordinator/` | `dashboard()` reads queue and capacity in one snapshot | Status filters, capacity summaries and pending actions |
+| Decision | `POST /coordinator/requests/<id>/transition` | `transition()` locks, validates, checks capacity and writes decision/history atomically | Success redirect or a visible refusal |
+| Receipt | `GET /shifts/requests/<id>` | `receipt_with_history()` reads status and ordered events together | Current outcome, progression and recorded history |
+
+The shared database has `shifts`, `volunteer_requests` and `request_status_history`. Stored statuses map to the UI through one `STATUS_LABELS` definition. Remaining capacity equals maximum capacity minus approved count. The detailed contract lives in the [customer notes](customer-kit/CUSTOMER-NOTES.md#coordinator-handoff-contract).
 
 ## Owners and cross-review
 
-Proposed ownership from Jasdeep's [shared specification](SPEC.md). Team sign-off is pending. The earlier brief assigns C shared rules and history writes. Jasdeep's implemented slice owns receipt/history reads, while B's existing transaction performs the writes. This integration follows the implemented interface. Confirm that ownership boundary together.
+The table distinguishes proposed ownership from evidence currently available in the integrated code.
 
-| Member | Responsibility | Cross-review |
-| --- | --- | --- |
-| A | Volunteer intake, availability and validation | B's dashboard and decision workflow |
-| B | Coordinator dashboard, decision and capacity rules, and pattern experiment | C's receipt, history and durability |
-| C | Receipt, read-only history retrieval and durability checks | A's intake and validation |
+| Member | Proposed responsibility | Recorded contribution | Cross-review |
+| --- | --- | --- | --- |
+| A · name pending | Volunteer intake, availability and validation | Working intake comes from the shared baseline. A's own revision and checks await a link. | B's dashboard, decisions and pattern comparison |
+| B · Diego G. | Coordinator dashboard, decision/capacity enforcement and integration | AI-assisted baseline, atomic transactions, coordinator tests, pattern comparison and B+C integration | C's receipt, history and durability |
+| C · Jasdeep Nagra | Receipt, history retrieval and durability checks | Shared specification, receipt redesign, read-only history query, missing-request handling and receipt tests | A's intake and validation |
 
-**Integration status.** Local branch `member-b/integration-review` combines Jasdeep's specification at `cc4f00e` and receipt implementation at `b794d7b` with the shared baseline. Both branches merged cleanly. The [cross-review below](#member-b-cross-review-of-jasdeep) records the actual checks. Team sign-off and publishing the combined branch remain pending.
+The earlier brief assigns C broader shared rules/history writes. Jasdeep's proposed specification assigns C receipt/history reads and B the decision transaction. The integrated code follows the latter interface. Team agreement on that boundary remains pending.
 
-## Review 2
+A reviews B, B reviews C, and C reviews A. AI-assisted review evidence appears below. Each teammate should record their actual walkthrough and reviewed revision before presenting it as personal review work. Jasdeep's own design and verification record remains linked above.
 
-- **What changed.** Built the [coordinator routes](harbor_helpers/coordinator.py), [dashboard](harbor_helpers/templates/coordinator.html) and [SQLite decision adapter](harbor_helpers/store.py). Each request carries its ID, shift, status and available actions.
-- **What was checked.** The [Flask route tests](tests/test_coordinator.py) cover the full-shift refusal, declining while full, invalid decisions and form protection.
-- **Member C.** The [receipt contribution record](MEMBER-C-RECEIPT.md#my-manual-verification-on-mac) covers submission, the Pending review receipt and persistence in the local slice.
-- **What's next.** A, B and C confirm the proposed schema, status labels, form fields and store interface in the shared notes before feature PRs. A reviews the dashboard.
+## Reproduce the checks
 
-## Review 3
+Run these in a second terminal from the repository root.
 
-- **What changed.** Added independent database, HTTP and browser checks. The decision transaction takes SQLite's write lock before counting approved requests and commits the update and history together.
-- **What was checked.** On Windows, 22 pytest cases passed, including mobile and desktop Chromium. Two writers raced for one place. Exactly one succeeded, the other stayed pending, and only the winner gained decision history. Forcing a history insert failure also rolled back the status. [Decision tests](tests/test_decisions.py) · [Intake tests](tests/test_intake.py) · [Browser tests](tests/test_browser.py)
-- **What's next.** Publish the verified integration branch for team review, confirm ownership and complete the real classmate observation. Member C's [own Mac evidence](MEMBER-C-RECEIPT.md#automated-checks) remains attributed to Jasdeep.
-
-### Reproduce the checks
+### Windows PowerShell checks
 
 ```powershell
 .\.venv\Scripts\python -m playwright install chromium --only-shell
@@ -52,7 +97,17 @@ Proposed ownership from Jasdeep's [shared specification](SPEC.md). Team sign-off
 npx --yes prettier@3.6.2 --check harbor_helpers/static/coordinator.css
 ```
 
-For this prepared Windows checkout, the downloaded test browser is inside the virtual environment. Before pytest, set these values in the terminal:
+### macOS and Linux checks
+
+```bash
+.venv/bin/python -m playwright install chromium --only-shell
+.venv/bin/python -m pytest -q
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+npx --yes prettier@3.6.2 --check harbor_helpers/static/coordinator.css
+```
+
+The prepared Codex Windows checkout stores its browser inside `.venv/browsers`. In that checkout, use the following environment before running pytest. A fresh setup uses the standard Playwright install commands above.
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = (Resolve-Path .venv/browsers).Path
@@ -61,15 +116,34 @@ $env:TEMP = (Resolve-Path .venv/browser-temp).Path
 $env:TMP = $env:TEMP
 ```
 
-The combined local revision passed 67 pytest cases, Ruff lint/format checks and the Prettier CSS check. Pytest emitted one dependency deprecation warning. Jasdeep's [receipt branch CI](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47702198632) passed. Hosted CI for the combined local revision awaits publication.
+| Evidence | Actual result |
+| --- | --- |
+| Combined Windows suite at `f48f1ee` | 67 pytest cases passed, including Chromium flows, races, rollback, receipt history and the pattern comparison |
+| Code and CSS checks | Ruff lint/format and Prettier passed. CSS has an LF checkout rule for cross-platform consistency. |
+| Restart check | Independent Flask processes produced identical stored rows and pending/confirmed/declined receipt HTML |
+| Jasdeep's Mac checks | 33 passing tests and manual mobile/keyboard/restart evidence, reported in his [contribution record](MEMBER-C-RECEIPT.md#automated-checks) |
+| Jasdeep's receipt branch CI | [Successful GitHub Actions run](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47702198632) |
+| Combined revision CI | Pending publication |
+
+Pytest reported one dependency deprecation warning. The [CI workflow](.github/workflows/checks.yml) runs the complete suite, Ruff and CSS formatting. Its current display name is “Coordinator checks”.
+
+## Review 2
+
+- **What changed.** Established the stored intake → pending receipt → coordinator queue workflow with validation, capacity summaries and permitted decisions. The shared baseline supplied the initial implementation.
+- **What was checked.** Intake tests covered invalid/duplicate requests and pending creation. Decision tests covered confirmation, decline, capacity limits and rollback. The later [pattern comparison](#state-pattern-comparison) records the actual alternatives and retention decision.
+- **What's next.** Confirm the shared contract and contribution records, attach Member A's revision, and complete the assigned human cross-reviews.
+
+## Review 3
+
+- **What changed.** Integrated Jasdeep's receipt/history branch with the coordinator transaction and shared specification. The receipt displays the same persisted decision and its ordered events.
+- **What was checked.** The combined original suite passed 33 tests. After the State experiment and coordinator boundary fix, 67 tests passed. Coverage includes full-shift refusal, competing approvals, stale forms, receipt history and restart persistence.
+- **What's next.** Publish the integrated revision for team approval and record the simulated-customer change decision and actual classmate observation.
 
 ## Review 4
 
-[Member C’s request receipt contribution, manual verification and demo](MEMBER-C-RECEIPT.md)
-
-- **What changed.** Connected the [local request form and persisted receipt](harbor_helpers/volunteer.py) to the coordinator queue. Pending rows offer Confirm and Decline. Final rows show the decision time, full cards say Full, and an empty pending queue links to intake.
-- **What was checked.** In Chromium on port 5182, Sandpiper (#5), Kestrel (#6) and Wren (#7) requested Garden crew. All three entered Pending review with two places still open. Confirming #5 and #6 filled it. Confirming #7 or declining #5 from a stale tab returned 409 with a visible explanation. Both refusals preserved every stored row. After stopping and starting Flask, all three shifts, eight requests and their history rows matched the pre-restart snapshot. The automated suite also covered successful decline, filtered empty states and receipt updates.
-- **What still needs work.** Diego reads and validates the AI-assisted cross-review below, C reviews intake, and the team records real classmate evidence and simulated acceptance. The integrated revision is checked locally and awaits publication and team approval.
+- **What changed.** Added the checked integration record, shared cross-platform setup and complete team demo. Pending actions, final decisions, full-capacity messages and receipt history support the walkthrough.
+- **What was checked.** Chromium checked coordinator desktop/mobile flows and receipt keyboard/mobile behavior. Independent processes preserved data and receipt output after restart. Ruff and Prettier passed. Details are in [verification](#reproduce-the-checks) and the cross-review below.
+- **What still needs work.** Complete human reviews, the real classmate issue/fix/retest, simulated acceptance and the final published revision. Each member supplies their own contribution line and direct portfolio article URL.
 
 ### Member B cross-review of Jasdeep
 
@@ -90,27 +164,43 @@ All 33 comparison cases passed. Retain the production conditional checks. They k
 
 Codex suggested and implemented the isolated alternative, inspected both paths and ran the comparisons. Diego should inspect the test expectations and explain the retention decision before using this as personal demo evidence. The prototypes are confined to the test file.
 
-### Member B submission preparation
+## Simulated customer change
 
-The Review 2, Review 3 and Review 4 anchors above remain the shared submission targets after publication. For the personal Canvas line, verify this draft against your own contribution record.
+The team's single [customer notes](customer-kit/CUSTOMER-NOTES.md) hold discovery, change decisions and acceptance. The bounded change has not been recorded as introduced or accepted. Its implemented outcome or customer-reviewed deferral reason remains pending.
 
-> My Member B slice covers the coordinator dashboard and atomic decisions. With Codex assistance, I integrated Jasdeep's receipt/history branch, compared conditional and State approaches, and checked capacity, rollback, race and persistence behavior.
+## Real classmate usability
 
-The final portfolio article URL remains pending. Real classmate observation, issue, meaningful fix and actual retest remain pending in the separate section below.
+Actual observations are pending. Record an uncoached task, what happened, the GitHub issue, the owner's response, a meaningful fix and the observed retest here. Include dates and revision links when evidence exists.
 
-### Simulated customer change
-
-The [shared customer notes](customer-kit/CUSTOMER-NOTES.md) hold the simulation. No change has been introduced or accepted. Record the actual implemented outcome or customer-reviewed reason for deferral there.
-
-### Real classmate usability
-
-No observation, issue, fix or retest has been recorded. When a classmate tries the workflow uncoached, record their task, what happened, the GitHub issue, the meaningful fix and the observed retest here.
+| Evidence | Status |
+| --- | --- |
+| Plan review and response/retry | Pending |
+| Application task and observed difficulty | Pending |
+| GitHub issue and linked fix | Pending |
+| Classmate retest and outcome | Pending |
 
 ## Live demo trace
 
-1. In the [local pending queue](http://127.0.0.1:5182/coordinator/), Curlew (#8) is ready to confirm for Supply sorting. Use **Request a shift** to submit a new fictional label for the same shift. Read its pending receipt and return to the dashboard. The number of open places stays the same until confirmation.
-2. Confirm Curlew and see the success banner and updated count. Garden crew is already full. Try **Confirm** on Wren (#7). The server returns 409 and Wren remains pending. **Decline** is available even when the shift is full. The Confirmed and Declined filters show final decisions and recorded times.
-3. Stop Flask with Ctrl+C and restart it with the same run command. Verify the same request IDs, statuses and remaining places. On a fresh clone, use the three seeded Pantry packing requests for the same two confirmations and one capacity refusal.
-4. Follow the POST from the [route](harbor_helpers/coordinator.py) into the [transaction](harbor_helpers/store.py), then open the same request's receipt and show Jasdeep's recorded history. Explain the [cross-review](#member-b-cross-review-of-jasdeep) and the [race and rollback assertions](tests/test_decisions.py).
+Use the same database for all three views. Record the generated request IDs during the demo.
 
-Reviews 2–4 are due December 7 at 2:30 p.m. ET. Each teammate submits the shared section link and their own accurate contribution line. The final portfolio submission needs the direct individual article URL and an account of what the student personally built, reviewed or tested.
+1. **Intake.** Open Request a shift, choose a shift with available places and submit an unused fictional label. Show the Pending review receipt and submission history. Save its URL.
+2. **Coordinator.** Find that ID in the pending queue. Show that pending requests leave capacity available. Confirm it and read the success message and updated count.
+3. **Receipt.** Reopen the saved URL. Show Confirmed, the reserved-place explanation and the added decision event.
+4. **Capacity refusal.** Submit enough new fictional requests for one shift to exceed its remaining places. Confirm requests up to capacity. Try confirming one more. Show the error and unchanged pending state, count and receipt history.
+5. **Decline.** Decline the remaining pending request, then show its Declined receipt. Declining consumes no place.
+6. **Restart.** Stop Flask with Ctrl+C and run the same server command again. Reopen the saved receipts and coordinator filters. Compare IDs, decisions, history and capacity.
+7. **Code explanation.** A traces validation, B traces the transaction and race test, and C traces receipt/history retrieval. Each explains a teammate's reviewed change and their own recorded contribution.
+
+On a fresh demo database, the three seeded Pantry packing requests support two confirmations and a full-shift refusal. On an existing database, use its current counts and new fictional labels.
+
+## Team submissions
+
+Reviews 2–4 are due December 7, 2026 at 2:30 p.m. ET. After publication, all teammates use this shared record's Review 2, Review 3 and Review 4 section links in their own Canvas boxes, together with one accurate personal contribution line.
+
+| Member | Evidence for their personal line | Portfolio article URL |
+| --- | --- | --- |
+| A | Link the actual intake revision, tests and cross-review once available | Pending |
+| B | Dashboard/transaction code, pattern experiment and AI-assisted integration checks; validate the personal walkthrough | Pending |
+| C | Receipt/history revision, shared specification and reported Mac/manual checks | Pending |
+
+Final presentations are December 7 or December 10, 2:30–3:50 p.m. ET, according to the assigned slot. The direct individual portfolio article URL is due December 10 at 3:50 p.m. ET. Each article should identify individual work and AI assistance, link the shared code and setup, and distinguish simulated customer decisions from real peer feedback.
