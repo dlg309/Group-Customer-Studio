@@ -28,7 +28,7 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 
 **Implemented and checked locally.** Intake validation and pending receipts, the coordinator queue and capacity controls, atomic decisions and history writes, and Jasdeep's receipt progression/history all run together. The State-pattern comparison is complete.
 
-**Integration revision.** The integration branch combines current main at `476fdf4` (Anabhayan's intake and isolated scheduling prototype, Jasdeep's specification and receipt/history) with B's State comparison, coordinator boundary fix and group documents. The merged application passed all 73 tests locally. This finishing revision is being published and checked before merging into main.
+**Integration revision.** The integration branch combines current main at `476fdf4` (Anabhayan's intake and isolated scheduling prototype, Jasdeep's specification and receipt/history) with B's State comparison, coordinator boundary fix and group documents. The merged application passed all 73 tests locally. The finishing work is tracked in [PR #4](https://github.com/dlg309/Group-Customer-Studio/pull/4). Its integrated code passed [GitHub Actions](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540), including the complete suite and both stylesheets.
 
 **Still open.** Each person completes their own walkthrough, teammates confirm ownership, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. Anabhayan's [isolated scheduling prototype](prototypes/harbor-week.html) remains a separate design exploration. The tested Flask workflow uses the three fixed shifts.
 
@@ -130,7 +130,7 @@ $env:TMP = $env:TEMP
 | Jasdeep's Mac checks | 33 passing tests and manual mobile/keyboard/restart evidence, reported in his [contribution record](MEMBER-C-RECEIPT.md#automated-checks) |
 | Jasdeep's receipt branch CI | [Successful GitHub Actions run](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47702198632) |
 | Published B+C/documentation revision CI | [Successful run for 4997dc4](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47728057148) |
-| Latest A+B+C revision | 73 local cases, Ruff and both CSS checks passed. Publication/CI tracked below. |
+| Latest A+B+C revision | 73 local cases, Ruff and both CSS checks passed. [Integrated CI passed](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540). |
 
 Pytest reported one dependency deprecation warning. The [CI workflow](.github/workflows/checks.yml) runs the complete suite, Ruff and CSS formatting. Its display name is “Harbor Helpers checks”.
 
