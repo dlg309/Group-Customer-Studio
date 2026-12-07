@@ -140,17 +140,37 @@ Pytest reported one dependency deprecation warning. The [CI workflow](.github/wo
 - **What was checked.** Intake tests covered invalid/duplicate requests and pending creation. Decision tests covered confirmation, decline, capacity limits and rollback. The later [pattern comparison](#state-pattern-comparison) records the actual alternatives and retention decision.
 - **What's next.** Confirm the shared contract and contribution records, review Anabhayan's integrated revision, and complete the remaining human cross-reviews.
 
-## Review 3
+<a id="review-3"></a>
 
-- **What changed.** Integrated Jasdeep's receipt/history branch with the coordinator transaction and shared specification. The receipt displays the same persisted decision and its ordered events.
-- **What was checked.** The combined original suite passed 33 tests. After the State experiment, coordinator boundary fix and latest intake integration, 73 tests passed. Coverage includes full-shift refusal, competing approvals, stale forms, receipt history and restart persistence.
-- **What's next.** Review the complete integrated revision, and record the simulated-customer change decision and actual classmate observation.
+## Review 3 — Integrated Build
 
-## Review 4
+**Integration evidence.** [PR #4](https://github.com/dlg309/Group-Customer-Studio/pull/4) combined intake, coordinator decisions and the receipt on the same SQLite database. The [integrated verification record](#reproduce-the-checks) reports **73 local tests passed**. [CI passed on the integrated PR](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540) and on [merged main at `28545df`](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737305810).
 
-- **What changed.** Added the checked integration record, shared cross-platform setup and complete team demo. Pending actions, final decisions, full-capacity messages and receipt history support the walkthrough.
-- **What was checked.** Chromium checked coordinator desktop/mobile flows and receipt keyboard/mobile behavior. Independent processes preserved data and receipt output after restart. Ruff and Prettier passed. Details are in [verification](#reproduce-the-checks) and the cross-review below.
-- **What still needs work.** Complete human reviews, the real classmate issue/fix/retest, simulated acceptance and the final published revision. Each member supplies their own contribution line and direct portfolio article URL.
+| Workflow | Observed result |
+| --- | --- |
+| Submit and review | A valid fictional request entered the pending queue and opened a Pending review receipt with its submission event. Pending requests left capacity unchanged. [Browser evidence](tests/test_browser.py) |
+| Decide and revisit | Confirming a pending request used one place and added one decision event. The same receipt showed Confirmed. Declining a pending request, including at capacity, used no place and showed Declined in the receipt. [Decision checks](tests/test_coordinator.py) · [Receipt checks](tests/test_receipt.py) |
+| Refuse at capacity | After two confirmations for one shift, a further approval returned **409**. The request stayed pending, capacity stayed full, and there was no decision event for the refusal. The transaction checks also cover the last-place race and rollback if writing history fails. [Pattern and history assertions](tests/test_pattern_comparison.py) · [Transaction tests](tests/test_decisions.py) |
+| Restart | The documented two-process check reopened the same temporary SQLite database. Stored rows and pending, confirmed, and declined receipt output matched across processes. [Recorded restart evidence](#member-b-cross-review-of-jasdeep) |
+
+**Simulated customer change.** The optional per-shift queue filter has not been introduced or accepted in the recorded conversation. Deferral was proposed to keep the finishing work focused on the existing workflow. The team’s decision and the simulated customer’s response remain pending. See the [customer change record](customer-kit/CUSTOMER-NOTES.md#change-request-not-introduced).
+
+<a id="review-4"></a>
+
+## Review 4 — Improve and Hand Off
+
+**Reproduce the demo.** Use Python 3.11 and the [Windows or macOS/Linux setup](#run-in-the-vs-code-terminal) on the [verified integrated revision](https://github.com/dlg309/Group-Customer-Studio/commit/28545dfbc07bbd4efa8e0315e1c5dcf015d1e32c). Install the requirements, run `init-demo`, and start Flask on `127.0.0.1:5182`. The initializer preserves existing demo records. Use the same `instance/harbor-demo.sqlite3` when restarting and record the generated receipt URLs. Follow the [demo trace](#live-demo-trace) and run the [documented checks](#reproduce-the-checks) from a second terminal.
+
+| Story | Acceptance check and evidence |
+| --- | --- |
+| S1 · Request | A valid label creates one pending request and its initial history. Invalid labels, unknown shifts and active duplicates are rejected. Pending submissions leave available places unchanged. [Intake checks](tests/test_intake.py) |
+| S2 · Review | Find the right request and shift in the queue. Verify the Pending review, Confirmed and Declined filters and capacity display at phone and desktop widths. [Chromium checks](tests/test_browser.py) |
+| S3 · Decide | Confirm while space remains. Refuse the third confirmation at capacity without changing state or history, then decline the pending request. [Coordinator checks](tests/test_coordinator.py) · [Transaction checks](tests/test_decisions.py) |
+| S4 · Explain the result | On the same receipt URL, verify the stored outcome and ordered history. Check a missing ID and reopen the same database after restart. [Receipt checks](tests/test_receipt.py) · [Restart evidence](#member-b-cross-review-of-jasdeep) |
+
+**Ownership and handoff.** [Anabhayan Ahruran](MEMBER-A-HANDOFF.md) owns volunteer intake and recorded the dashboard cross-review. [Diego G.](MEMBER-B-WALKTHROUGH.md) owns the coordinator dashboard and shared infrastructure. His AI-assisted receipt cross-review and pattern comparison are recorded below. [Jasdeep Nagra](MEMBER-C-RECEIPT.md) owns the receipt and request history and recorded his Mac and manual checks. Each teammate’s own walkthrough and remaining review status belong in the [team record](#owners-and-cross-review). The scheduling calendar remains a separate future prototype.
+
+**Checks and open evidence.** The shared run recorded **73 passing tests**, including Chromium, plus passing Ruff lint, Ruff format and Prettier. The [main CI run](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737305810) passed. These checks support the story acceptance criteria. Jasdeep’s cross-review of intake, Anabhayan’s pattern review and Diego’s personal receipt walkthrough remain open. Real classmate feedback, an issue with a response and meaningful change, an observed reviewer retest, and simulated customer acceptance remain pending. See the [peer review record](#real-classmate-usability) and [simulated acceptance record](customer-kit/CUSTOMER-NOTES.md#final-acceptance-pending).
 
 ### Member B cross-review of Jasdeep
 
