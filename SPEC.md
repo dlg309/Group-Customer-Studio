@@ -203,7 +203,7 @@ Keep actual results in the existing README sections below, updating the shared l
 | Checkpoint | Required evidence / next action |
 | --- | --- |
 | Review 1 — Plan (originally Nov 12, 2:30 p.m.) | This specification; team and simulated-customer decisions; owner/reviewer agreement; real plan review issue, response and retry. |
-| [Review 2 — First Working Slice](README.md#review-2) | Stored request → pending queue → restart; positive/negative checks; actual pattern comparison; each member's contribution and real review. |
+| [Review 2 — First Working Slice](README.md#review-2--first-working-slice) | Stored request → pending queue → restart; positive/negative checks; actual pattern comparison; each member's contribution and real review. |
 | [Review 3 — Integrated Build](README.md#review-3) | Full request/decision/receipt workflow; rejected action; persistence; integration checks; simulated customer change decision and separate peer observation. |
 | [Review 4 — Improve and Hand Off](README.md#review-4) | Reproducible setup; selected revision; real classmate issue, meaningful fix and observed retry; actual tests; simulated acceptance and remaining limits. |
 

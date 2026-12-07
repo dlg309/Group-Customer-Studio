@@ -38,7 +38,7 @@ team. Replace Pending only after a real team decision or observed result.
 
 ## Change request: Not introduced
 
-- Shared workflow and check links are in [Reviews 2–3](../README.md#review-2).
+- Shared workflow and check links are in [Reviews 2–3](../README.md#review-2--first-working-slice).
 - Change introduced / team impact estimate: Pending.
 - Implement / defer decision and reason: Pending.
 - Customer's simulated scope agreement: Pending.

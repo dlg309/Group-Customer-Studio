@@ -14,7 +14,7 @@ Evidence includes the [intake template](harbor_helpers/templates/shifts.html), [
 
 Anabhayan’s final checkout passed **28 tests** on Python 3.12.3, including the 22 baseline cases, with one existing pytest fixture deprecation warning. The suite covered valid label boundaries, invalid input, duplicate requests leaving storage unchanged, CSRF enforcement, pending and full-shift behavior, persisted decisions and history after reopening the database, and the existing receipt workflow. Chromium checked keyboard interaction and error recovery at 390 and 1280 px. Ruff lint and formatting and Prettier for both stylesheets passed. The Prettier command used automatic line-ending detection on Windows.
 
-The combined revision with Jasdeep’s receipt changes remains unverified. Once selected, repeat the intake-to-decision trace, full-shift refusal, and server restart on that revision. The simulated change decision is pending in [customer notes](customer-kit/CUSTOMER-NOTES.md). Diego owns the State-pattern comparison and Anabhayan’s review of it is pending.
+The combined revision passed 73 tests. The shared [integrated build record](README.md#review-3--integrated-build) links the full lifecycle, full-shift refusal and restart verification. The simulated change decision is pending in [customer notes](customer-kit/CUSTOMER-NOTES.md). Diego’s State-pattern comparison is complete. Anabhayan’s review of it remains pending.
 
 ## Review 4 · Improve and Hand Off
 
@@ -69,13 +69,25 @@ If approved, start by adding start and end timestamps to the three existing shif
 
 **Individual contribution.** I redesigned volunteer intake, displayed confirmed-only availability, improved accessible validation, expanded intake coverage, and cross-reviewed Diego’s dashboard. The route continues to use the team’s submission and receipt workflow.
 
-**Two-to-three-minute demonstration.**
+**Three-minute demonstration.**
 
-1. **0:00–0:35** Open intake. Explain that the old dropdown was compact but hid availability, while the radio group lets you compare all three shifts before selecting. Show the mobile capture.
-2. **0:35–1:20** Tab into the options and arrow to Garden crew. Enter three spaces and submit to show the server error and retained selection. Replace the spaces with `Demo Fern` and submit again. On the existing receipt, point out Pending review and return to intake to show two places still open.
-3. **1:20–2:30** Show the [native radio markup and error associations](harbor_helpers/templates/shifts.html#L13), [CSRF, submission, and aggregate read](harbor_helpers/volunteer.py#L17), and [availability regression test](tests/test_intake.py#L44). Close with the 28 passing tests and distinguish your intake work from the team’s existing receipt and coordinator workflow.
+1. **0:00–0:30** Explain the fictional coordinator’s problem. Volunteers need to see availability and understand that a request reserves no place. Identify intake as your responsibility.
+2. **0:30–1:30** Open the [local intake](http://127.0.0.1:5183/shifts/) using the setup below. Compare the three native choices with the old dropdown. Tab to the choices, arrow to Garden crew, enter `Demo Fern`, and submit. Show Pending review on Jasdeep’s receipt and two places still open when you return.
+3. **1:30–2:15** Re-select Garden crew, submit three spaces, and show the server error, visible focus, and preserved selection. Resize to phone width and show the stacked choices and database-backed counts.
+4. **2:15–2:45** Show the [radio markup and error associations](harbor_helpers/templates/shifts.html#L13), [CSRF check and availability read in `shifts()`](harbor_helpers/volunteer.py#L17), and [availability regression test](tests/test_intake.py#L44). Distinguish the 28 intake-revision tests from the team’s 73 integrated tests.
+5. **2:45–3:00** Credit Diego’s dashboard and transaction and Jasdeep’s receipt/history. Point to the scheduling prototype as future work, then name the pending peer and customer evidence.
 
-**Portfolio case study.** Volunteers needed to see how many places were open and understand what a request meant. I replaced the dropdown with a compact, responsive radio group that shows SQLite-backed availability beside each shift. Forest green, sage, and subtle borders connect the form to the shared branding. I kept the existing Flask and CSRF workflow, mapped server validation to the affected controls, and added coverage for label boundaries, duplicates, capacity, and keyboard recovery. All 28 tests passed, and Chromium showed the final layout at 390 and 1280 px without horizontal overflow. My dashboard cross-review also found that a decision returns focus and scroll to the top. The team’s receipt integration and real peer retest remain pending.
+**Likely professor questions.**
+
+| Question | Answer |
+| --- | --- |
+| Why replace the dropdown? | Native radios expose all three counts before selection and support arrow-key navigation. The tradeoff is extra vertical space on phones. |
+| How is availability computed? | SQLite supplies capacity and the confirmed count. The page shows capacity minus confirmed requests. Pending requests use no place. |
+| What protects against invalid input or two confirmations for one place? | The route checks CSRF and the store validates the label and shift. Diego’s transaction locks before rechecking capacity and writes status and history together. |
+| How did you verify accessibility? | Chromium tested keyboard selection, focus, error recovery and layout at 390 and 1280 px. Screen-reader testing remains open. |
+| What did you own and what remains? | I owned intake and its checks and cross-reviewed the dashboard. Diego owned coordinator decisions and Jasdeep owned receipts/history. The calendar is an isolated concept. Human retests and simulated acceptance are still pending. |
+
+**Portfolio case study.** Harbor Helpers is a fictional volunteer organization whose coordinator needs to match requests to limited places. I owned volunteer intake. The original dropdown hid the shift choices and their capacity, so I replaced it with a responsive group of native radio controls that displays all three counts drawn from SQLite. Pending requests reserve no place. I kept the shared Flask submission and CSRF flow, connected server validation errors to their controls, and checked keyboard recovery and responsive layout at 390 and 1280 px. The intake revision passed 28 tests and the integrated team revision passed 73. My technical cross-review found that dashboard decisions returned mobile focus and scroll to the top. AI assistance supported implementation, tests and documentation. The separate scheduling prototype uses fictional data and has no Flask or SQLite integration. Screen-reader testing, the real peer retest, and simulated customer acceptance remain open. [Repository](https://github.com/dlg309/Group-Customer-Studio) · [Intake PR #3](https://github.com/dlg309/Group-Customer-Studio/pull/3) · [Intake CI](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47724838312) · [Integrated CI](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737305810).
 
 ### Anabhayan’s change inventory
 
@@ -104,10 +116,11 @@ Run from the repository root. Use Python 3.11 if installed. Replace `-3.11` with
 py -3.11 -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements.txt
 .venv/Scripts/python.exe -m playwright install chromium --only-shell
-.venv/Scripts/python.exe -c 'from pathlib import Path; from tempfile import mkdtemp; from harbor_helpers import create_app; from harbor_helpers.demo import initialize_demo; db = Path(mkdtemp(prefix="harbor-demo-")) / "demo.sqlite3"; app = create_app({"DATABASE": db}); initialize_demo(app.extensions["coordinator_store"]); print(f"Demo database {db}"); app.run(host="127.0.0.1", port=5183)'
+export HARBOR_DEMO_DB="$(.venv/Scripts/python.exe -c 'from pathlib import Path; from tempfile import mkdtemp; print(Path(mkdtemp(prefix="harbor-demo-")) / "demo.sqlite3", end="")')"
+.venv/Scripts/python.exe -c 'import os; from harbor_helpers import create_app; from harbor_helpers.demo import initialize_demo; app = create_app({"DATABASE": os.environ["HARBOR_DEMO_DB"]}); initialize_demo(app.extensions["coordinator_store"]); print(app.config["DATABASE"]); app.run(host="127.0.0.1", port=5183)'
 ```
 
-Open [volunteer intake](http://127.0.0.1:5183/shifts/). This command creates a new temporary database each time and prints its path. Run the checks from a second Git Bash terminal.
+Open [volunteer intake](http://127.0.0.1:5183/shifts/) and [coordinator dashboard](http://127.0.0.1:5183/coordinator/). To verify restart persistence, stop Flask and rerun only the last line in the same terminal. It reuses the temporary SQLite file and preserves initialized records. Run the checks from a second Git Bash terminal.
 
 ```bash
 .venv/Scripts/python.exe -m pytest -q
@@ -116,4 +129,4 @@ Open [volunteer intake](http://127.0.0.1:5183/shifts/). This command creates a n
 npx --yes prettier@3.6.2 --check --end-of-line auto harbor_helpers/static/coordinator.css harbor_helpers/static/volunteer-intake.css
 ```
 
-The local CSS command accommodates Windows checkout line endings. The proposed Linux CI command uses Prettier’s default line-ending check.
+The local CSS command accommodates Windows checkout line endings. The integrated Linux CI workflow checks both stylesheets using Prettier’s default line-ending check.
