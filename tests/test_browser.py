@@ -57,7 +57,7 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url):
     page.goto(dashboard_url)
     page.get_by_role("link", name="Request a shift").click()
     page.get_by_label("Fictional volunteer label").fill("Osprey")
-    page.get_by_label("Shift", exact=True).select_option(label="Supply sorting")
+    page.get_by_role("radio", name="Supply sorting").check()
     page.get_by_role("button", name="Submit request").click()
     receipt_url = page.url
     expect(page.get_by_text("Pending review", exact=True)).to_be_visible()
@@ -80,3 +80,50 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url):
     expect(row.locator("time")).to_be_visible()
     page.goto(receipt_url)
     expect(page.get_by_text("Confirmed", exact=True)).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_intake_keyboard_layout_and_error_recovery(page, dashboard_url, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(dashboard_url.replace("/coordinator/", "/shifts/"))
+    cards = page.locator(".shift-option")
+    expect(cards).to_have_count(3)
+    first, second = (cards.nth(i).bounding_box() for i in range(2))
+    if width == 390:
+        assert second["x"] == first["x"] and second["y"] > first["y"]
+    else:
+        assert second["x"] > first["x"] and second["y"] == first["y"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    for _ in range(4):
+        page.keyboard.press("Tab")
+    expect(page.get_by_role("radio", name="Pantry packing")).to_be_focused()
+    expect(cards.first).to_have_css("outline-style", "solid")
+    page.keyboard.press("ArrowRight")
+    garden = page.get_by_role("radio", name="Garden crew")
+    expect(garden).to_be_checked()
+    page.keyboard.press("Tab")
+    label = page.get_by_role("textbox", name="Fictional volunteer label")
+    expect(label).to_be_focused()
+    page.keyboard.type("   ")
+    page.keyboard.press("Tab")
+    with page.expect_navigation() as invalid:
+        page.keyboard.press("Enter")
+    assert invalid.value.status == 400
+    expect(page.get_by_role("alert")).to_be_focused()
+    expect(label).to_have_attribute("aria-invalid", "true")
+    expect(label).to_have_accessible_description(
+        "Use an invented label with 1–40 characters. "
+        "Use a fictional volunteer label of 1 to 40 characters."
+    )
+    expect(label).to_have_value("   ")
+    expect(garden).to_be_checked()
+    page.keyboard.press("Tab")
+    expect(garden).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(label).to_be_focused()
+    page.keyboard.press("Control+a")
+    page.keyboard.type("Lark")
+    page.keyboard.press("Tab")
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("Pending review", exact=True)).to_be_visible()
