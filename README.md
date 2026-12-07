@@ -14,7 +14,7 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 
 | Document | Purpose |
 | --- | --- |
-| [Shared specification](SPEC.md) | Problem, scope, stories, architecture, design alternatives and proposed responsibilities |
+| [Review 1 plan](SPEC.md#1-review-1--plan) | Scope, stories, architecture, design alternatives and agreed responsibilities |
 | [Customer notes](customer-kit/CUSTOMER-NOTES.md) | The team's single simulated-customer agreement, contract and open decisions |
 | [Team responsibilities](#owners-and-cross-review) | Ownership, implementation evidence and review assignments |
 | [Verification](#reproduce-the-checks) | Setup-independent checks and actual results |
@@ -30,7 +30,7 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 
 **Integration revision.** The integration branch combines current main at `476fdf4` (Anabhayan's intake and isolated scheduling prototype, Jasdeep's specification and receipt/history) with B's State comparison, coordinator boundary fix and group documents. The merged application passed all 73 tests locally. The finishing work is tracked in [PR #4](https://github.com/dlg309/Group-Customer-Studio/pull/4). Its integrated code passed [GitHub Actions](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540), including the complete suite and both stylesheets.
 
-**Still open.** Each person completes their own walkthrough, teammates confirm ownership, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. Anabhayan's [isolated scheduling prototype](prototypes/harbor-week.html) remains a separate design exploration. The tested Flask workflow uses the three fixed shifts.
+**Still open.** Each person completes their own walkthrough, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. Anabhayan's [isolated scheduling prototype](prototypes/harbor-week.html) remains a separate design exploration. The tested Flask workflow uses the three fixed shifts.
 
 ## Run in the VS Code terminal
 
@@ -73,15 +73,15 @@ The shared database has `shifts`, `volunteer_requests` and `request_status_histo
 
 ## Owners and cross-review
 
-The table distinguishes proposed ownership from evidence currently available in the integrated code.
+The table records agreed ownership and available evidence.
 
-| Member | Proposed responsibility | Recorded contribution | Cross-review |
+| Member | Agreed responsibility | Recorded contribution | Cross-review |
 | --- | --- | --- | --- |
-| A · Anabhayan | Volunteer intake, availability and validation | Radio-based shift selection, stored availability, field-specific errors and intake tests at `5b2d99b`, merged into the combined revision | B's dashboard review is recorded in A's handoff. Pattern review remains pending. |
+| A · Anabhayan Ahruran | Volunteer intake, availability and validation | Radio-based shift selection, stored availability, field-specific errors and intake tests at `5b2d99b`, merged into the combined revision | B's dashboard review is recorded in A's handoff. Pattern review remains pending. |
 | B · Diego G. | Coordinator dashboard, decision/capacity enforcement and integration | AI-assisted baseline, atomic transactions, coordinator tests, pattern comparison and A+B+C integration | C's receipt, history and durability |
 | C · Jasdeep Nagra | Receipt, history retrieval and durability checks | Shared specification, receipt redesign, read-only history query, missing-request handling and receipt tests | A's intake and validation |
 
-The earlier brief assigns C broader shared rules/history writes. Jasdeep's proposed specification assigns C receipt/history reads and B the decision transaction. The integrated code follows the latter interface. Team agreement on that boundary remains pending.
+The earlier brief assigns C broader shared rules/history writes. Jasdeep's proposed specification assigns C receipt/history reads and B the decision transaction. The integrated code follows the latter interface. The agreed split gives Diego shared infrastructure and Jasdeep the receipt and request history. Approval for new shared interfaces remains pending.
 
 A reviews B, B reviews C, and C reviews A. AI-assisted review evidence appears below. Each teammate should record their actual walkthrough and reviewed revision before presenting it as personal review work. Jasdeep's own design and verification record remains linked above.
 
@@ -133,6 +133,12 @@ $env:TMP = $env:TEMP
 | Latest A+B+C revision | 73 local cases, Ruff and both CSS checks passed. [Integrated CI passed](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540). |
 
 Pytest reported one dependency deprecation warning. The [CI workflow](.github/workflows/checks.yml) runs the complete suite, Ruff and CSS formatting. Its display name is “Harbor Helpers checks”.
+
+## Review 1 — Plan
+
+[Shared specification and plan](SPEC.md#1-review-1--plan) · [Customer choices and pending agreement](customer-kit/CUSTOMER-NOTES.md#discovery-and-scope) · [Peer feedback and issue disposition](SPEC.md#real-peer-feedback-and-issue-disposition)
+
+The plan records both workflow options, four stories in build order, agreed ownership, and verification criteria. Simulated customer agreement, Review 1 State-pattern sign-off, and real peer feedback and retesting remain pending. The later integration comparison is documented separately.
 
 ## Review 2
 

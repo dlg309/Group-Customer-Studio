@@ -12,9 +12,9 @@ team. Replace Pending only after a real team decision or observed result.
 ## Discovery and scope
 
 - A coordinator needs to allocate limited volunteer places and distinguish requests from confirmed places.
-- Two scope options compared: Pending.
-- Selected option and our reason / tradeoff: Pending.
-- **Proposed** four stories and their acceptance checks are in the [shared specification](../SPEC.md#user-stories-and-acceptance-criteria-proposed-for-agreement). Team/customer agreement is pending.
+- Planning comparison recorded. [Option A and Option B](../SPEC.md#customer-scope-alternatives) compare a staff-only queue with a separate volunteer form and receipt.
+- Option B is implemented for the local synthetic demo. The separate volunteer flow makes request status visible but adds validation and interface work. Formal scope agreement with the simulated customer is pending.
+- Four [planned stories and checks](../SPEC.md#user-stories-and-acceptance-criteria-proposed-for-agreement) are documented. Simulated customer agreement is pending.
 - The supplied brief specifies pending decisions, approved-only capacity and synthetic local use. The scenario fixes three shifts of two places each. The route, column and label mapping below awaits team sign-off.
 - Local demo scope excludes public hosting, live personal data, payments, external services and notifications. Public use requires server-side authorization and a private coordinator queue.
 - Assumptions explicitly agreed, with who agreed: Pending.
@@ -33,7 +33,7 @@ team. Replace Pending only after a real team decision or observed result.
 - **Implemented** in the shared decision operation, originally supplied by B. The transaction checks the current status and occupied places, writes the decision and appends its history. A failed decision rolls back. The full queue uses fictional labels.
 - **Checked** against the local adapter. See [Review 3](../README.md#review-3) for reproducible evidence.
 - **Implemented** C's `receipt_with_history(request_id)` returns a request row and its ordered history in one read transaction. B's existing `transition()` supplies atomic status/history writes. See the [cross-review](../README.md#member-b-cross-review-of-jasdeep).
-- **Proposed** team ownership needs confirmation. The earlier brief gives C shared rules/history writes, while Jasdeep's revised specification assigns C receipt/history reads and B the decision transaction. Both implementations now run together locally.
+- **Agreed ownership** assigns Anabhayan Ahruran volunteer intake, Diego G. the dashboard and shared infrastructure, and Jasdeep Nagra the receipt and request history. [Ownership and review assignments](../README.md#owners-and-cross-review).
 - **Proposed** team contract awaits members A, B and C reviewing this proposal. The optional handoff interface remains proposed until its user, purpose and acceptance criteria are settled.
 
 ## Change request: Not introduced
@@ -60,7 +60,7 @@ team. Replace Pending only after a real team decision or observed result.
 
 ### Prepared acceptance evidence
 
-The executed checks support the fictional expectations for pending submission, approved-only capacity, two-place limits, atomic decisions/history, refusal without added history and persisted receipt outcomes. Final simulated acceptance awaits the actual conversation. Personal walkthroughs, team ownership confirmation and real classmate evidence remain open.
+The executed checks support the fictional expectations for pending submission, approved-only capacity, two-place limits, atomic decisions/history, refusal without added history and persisted receipt outcomes. Final simulated acceptance awaits the actual conversation. Personal walkthroughs, approval of new shared interfaces, and real classmate evidence remain open.
 
 Keep proposed, agreed, implemented and checked distinct. A recorded agreement
 is not a passing test. A passing test is not evidence of a real human review.
