@@ -30,6 +30,7 @@ def test_direct_decision_at_capacity(app, store):
         (1, "pending", 400),
         (1, "unknown", 400),
         (999, "approved", 404),
+        (9223372036854775808, "approved", 404),
     ],
 )
 def test_invalid_decision(app, store, request_id, target, expected):

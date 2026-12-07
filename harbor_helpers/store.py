@@ -118,6 +118,8 @@ class CoordinatorStore:
             db.execute("BEGIN IMMEDIATE")
             if target_status not in ("approved", "rejected"):
                 raise DecisionError("Choose Confirm or Decline for this request.", 400)
+            if not 0 <= request_id <= 2**63 - 1:
+                raise DecisionError("This request could not be found.", 404)
             record = db.execute(
                 """SELECT r.status, r.shift_id, s.maximum_capacity
                    FROM volunteer_requests AS r JOIN shifts AS s ON s.id = r.shift_id
