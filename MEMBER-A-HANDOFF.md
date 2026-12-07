@@ -1,6 +1,6 @@
-# Harbor Helpers Member A handoff
+# Harbor Helpers handoff for Anabhayan
 
-Member A presentation and review material for `member-a/volunteer-intake`. Scope and ownership follow the proposed shared specification at `cc4f00e`. The team’s README and customer notes remain the shared record.
+Anabhayan’s presentation and review material for `member-a/volunteer-intake`. Scope and ownership follow the proposed shared specification at `cc4f00e`. The team’s README and customer notes remain the shared record.
 
 ## Review 2 · First Working Slice
 
@@ -12,9 +12,9 @@ Evidence includes the [intake template](harbor_helpers/templates/shifts.html), [
 
 ## Review 3 · Integrated Build
 
-The final Member A checkout passed **28 tests** on Python 3.12.3, including the 22 baseline cases, with one existing pytest fixture deprecation warning. The suite covered valid label boundaries, invalid input, duplicate requests leaving storage unchanged, CSRF enforcement, pending and full-shift behavior, persisted decisions and history after reopening the database, and the existing receipt workflow. Chromium checked keyboard interaction and error recovery at 390 and 1280 px. Ruff lint and formatting and Prettier for both stylesheets passed. The Prettier command used automatic line-ending detection on Windows.
+Anabhayan’s final checkout passed **28 tests** on Python 3.12.3, including the 22 baseline cases, with one existing pytest fixture deprecation warning. The suite covered valid label boundaries, invalid input, duplicate requests leaving storage unchanged, CSRF enforcement, pending and full-shift behavior, persisted decisions and history after reopening the database, and the existing receipt workflow. Chromium checked keyboard interaction and error recovery at 390 and 1280 px. Ruff lint and formatting and Prettier for both stylesheets passed. The Prettier command used automatic line-ending detection on Windows.
 
-The combined revision with Jasdeep’s receipt changes remains unverified. Once selected, repeat the intake-to-decision trace, full-shift refusal, and server restart on that revision. The simulated change decision is pending in [customer notes](customer-kit/CUSTOMER-NOTES.md). Diego owns the State-pattern comparison and Member A’s review of it is pending.
+The combined revision with Jasdeep’s receipt changes remains unverified. Once selected, repeat the intake-to-decision trace, full-shift refusal, and server restart on that revision. The simulated change decision is pending in [customer notes](customer-kit/CUSTOMER-NOTES.md). Diego owns the State-pattern comparison and Anabhayan’s review of it is pending.
 
 ## Review 4 · Improve and Hand Off
 
@@ -57,7 +57,7 @@ The current validation feedback maps stable baseline messages to fields. If the 
 
 **Manager authentication.** If the team later approves public deployment, use separate coordinator authentication and server-side authorization for both the private queue and decisions. Keep the current demo bound to loopback with synthetic data.
 
-**Integration.** Jasdeep’s receipt branch and Member A’s work both touch `base.html`, `volunteer.py`, and `tests/test_browser.py`. Preserve both changes and verify them together after the team selects the revision. Approval for the store method, CI edit, and broader scope is pending.
+**Integration.** Jasdeep’s receipt branch and Anabhayan’s work both touch `base.html`, `volunteer.py`, and `tests/test_browser.py`. Preserve both changes and verify them together after the team selects the revision. Approval for the store method, CI edit, and broader scope is pending.
 
 ## Individual contribution and presentation
 
@@ -71,7 +71,7 @@ The current validation feedback maps stable baseline messages to fields. If the 
 
 **Portfolio case study.** Volunteers needed to see how many places were open and understand what a request meant. I replaced the dropdown with a compact, responsive radio group that shows SQLite-backed availability beside each shift. Forest green, sage, and subtle borders connect the form to the shared branding. I kept the existing Flask and CSRF workflow, mapped server validation to the affected controls, and added coverage for label boundaries, duplicates, capacity, and keyboard recovery. All 28 tests passed, and Chromium showed the final layout at 390 and 1280 px without horizontal overflow. My dashboard cross-review also found that a decision returns focus and scroll to the top. The team’s receipt integration and real peer retest remain pending.
 
-### Member A change inventory
+### Anabhayan’s change inventory
 
 | File | Contribution |
 | --- | --- |
