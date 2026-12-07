@@ -27,10 +27,10 @@ team. Replace Pending only after a real team decision or observed result.
 - **Proposed** SQLite columns are `shifts(id, label, maximum_capacity)`, `volunteer_requests(id, volunteer_label, shift_id, status)` and `request_status_history(id, request_id, from_status, to_status, changed_at)`. IDs give creation order. Initial history has a null source. See the [demo schema](../harbor_helpers/demo_schema.sql).
 - **Proposed** read interface is `dashboard(status)`, returning shift totals and matching queue rows in ID order. Decision interface is `transition(request_id, target_status)`; a refusal raises `DecisionError`. See the [adapter](../harbor_helpers/store.py).
 - **Proposed** coordinator routes are `GET /coordinator/?status=all|pending|approved|rejected` (default pending) and `POST /coordinator/requests/<int:request_id>/transition`. The **Confirm** button sends `target_status=approved`, and **Decline** sends `target_status=rejected`. Both forms include `csrf` and preserve the active filter. The receipt, queue and filter tabs use the display labels above.
-- **Implemented** local intake for the demo uses `GET/POST /shifts/` with `volunteer_label`, `shift_id` and `csrf`. It creates the request and initial pending history together. The receipt at `GET /shifts/requests/<int:request_id>` reads the current stored status. A and C still need to confirm the shared interface.
+- **Implemented** local intake for the demo uses `GET/POST /shifts/` with `volunteer_label`, `shift_id` and `csrf`. It creates the request and initial pending history together. The receipt at `GET /shifts/requests/<int:request_id>` reads the current stored status. Anabhayan and Member C still need to confirm the shared interface.
 - **Implemented** in Member B's local slice. The transaction checks the current status and occupied places, writes the decision and appends its history. A failed decision rolls back. The full queue uses fictional labels.
 - **Checked** against the local adapter. See [Review 3](../README.md#review-3) for reproducible evidence.
-- **Agreed** team contract awaits members A, B and C reviewing this proposal. The optional handoff interface remains proposed until its user, purpose and acceptance criteria are settled.
+- **Agreed** team contract awaits Anabhayan and Members B and C reviewing this proposal. The optional handoff interface remains proposed until its user, purpose and acceptance criteria are settled.
 
 ## Change request: Not introduced
 
