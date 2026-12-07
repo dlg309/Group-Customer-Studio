@@ -19,6 +19,7 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 | [Team responsibilities](#owners-and-cross-review) | Ownership, implementation evidence and review assignments |
 | [Verification](#reproduce-the-checks) | Setup-independent checks and actual results |
 | [Reviews 2–4](#review-2) | Shared progress summaries and submission evidence |
+| [Anabhayan's contribution record](https://github.com/dlg309/Group-Customer-Studio/blob/087c3c5c9618d18a7b230938464d04acdbb18f73/MEMBER-A-HANDOFF.md) | Intake design, reported checks and dashboard cross-review |
 | [Jasdeep's contribution record](MEMBER-C-RECEIPT.md) | Receipt design, implementation and his reported Mac checks |
 | [Team demo](#live-demo-trace) | A complete intake → decision → receipt walkthrough |
 
@@ -26,9 +27,9 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 
 **Implemented and checked locally.** Intake validation and pending receipts, the coordinator queue and capacity controls, atomic decisions and history writes, and Jasdeep's receipt progression/history all run together. The State-pattern comparison is complete.
 
-**Integration revision.** Local branch `member-b/integration-review` combines the shared baseline `1b74a48`, Jasdeep's specification `cc4f00e`, his receipt implementation `b794d7b`, and integration checks/fixes at `f48f1ee`. Publication and team approval of this combined branch remain pending.
+**Integration revision.** Local branch `member-b/integration-review` combines the shared baseline `1b74a48`, Jasdeep's specification `cc4f00e`, his receipt implementation `b794d7b`, and integration checks/fixes at `f48f1ee`. This branch is published through the documentation revision `4997dc4`. Team approval remains pending. The remote also shows Anabhayan's intake work merged into `main` at `ca673e3`, and Jasdeep synchronized his branch with main at `1b67120`. This checkout's 67-test result applies to the B+C revision. Integration and verification of all three latest slices remain open.
 
-**Still open.** Member A's proposed intake/availability improvements need an identified revision. The team must confirm ownership, complete the human cross-reviews and classmate usability evidence, record simulated acceptance, and supply each member's portfolio article URL.
+**Still open.** Bring Anabhayan's merged intake/availability improvements into the combined revision and verify the complete suite. The team must confirm ownership, complete the human cross-reviews and classmate usability evidence, record simulated acceptance, and supply each member's portfolio article URL.
 
 ## Run in the VS Code terminal
 
@@ -75,13 +76,17 @@ The table distinguishes proposed ownership from evidence currently available in 
 
 | Member | Proposed responsibility | Recorded contribution | Cross-review |
 | --- | --- | --- | --- |
-| A · name pending | Volunteer intake, availability and validation | Working intake comes from the shared baseline. A's own revision and checks await a link. | B's dashboard, decisions and pattern comparison |
+| A · Anabhayan | Volunteer intake, availability and validation | Radio-based shift selection, stored availability, field-specific errors and intake tests at `5b2d99b`, merged into main | B's dashboard review is recorded in A's handoff. Pattern review remains pending. |
 | B · Diego G. | Coordinator dashboard, decision/capacity enforcement and integration | AI-assisted baseline, atomic transactions, coordinator tests, pattern comparison and B+C integration | C's receipt, history and durability |
 | C · Jasdeep Nagra | Receipt, history retrieval and durability checks | Shared specification, receipt redesign, read-only history query, missing-request handling and receipt tests | A's intake and validation |
 
 The earlier brief assigns C broader shared rules/history writes. Jasdeep's proposed specification assigns C receipt/history reads and B the decision transaction. The integrated code follows the latter interface. Team agreement on that boundary remains pending.
 
 A reviews B, B reviews C, and C reviews A. AI-assisted review evidence appears below. Each teammate should record their actual walkthrough and reviewed revision before presenting it as personal review work. Jasdeep's own design and verification record remains linked above.
+
+### Cross-review follow-up
+
+Anabhayan's handoff records three dashboard findings. Decision feedback returns focus/scroll to the top, a full shift still offers Confirm until the server refuses it, and repeated volunteer labels produce identical accessible button names across shifts. The team response and retests are pending. His proposed availability-only store query also awaits a decision. These are teammate technical observations. The real classmate task and retest record below remains open.
 
 ## Reproduce the checks
 
@@ -123,7 +128,8 @@ $env:TMP = $env:TEMP
 | Restart check | Independent Flask processes produced identical stored rows and pending/confirmed/declined receipt HTML |
 | Jasdeep's Mac checks | 33 passing tests and manual mobile/keyboard/restart evidence, reported in his [contribution record](MEMBER-C-RECEIPT.md#automated-checks) |
 | Jasdeep's receipt branch CI | [Successful GitHub Actions run](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47702198632) |
-| Combined revision CI | Pending publication |
+| Published B+C/documentation revision CI | [Successful run for 4997dc4](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47728057148) |
+| Latest A+B+C revision | Integration and combined verification pending |
 
 Pytest reported one dependency deprecation warning. The [CI workflow](.github/workflows/checks.yml) runs the complete suite, Ruff and CSS formatting. Its current display name is “Coordinator checks”.
 
@@ -131,13 +137,13 @@ Pytest reported one dependency deprecation warning. The [CI workflow](.github/wo
 
 - **What changed.** Established the stored intake → pending receipt → coordinator queue workflow with validation, capacity summaries and permitted decisions. The shared baseline supplied the initial implementation.
 - **What was checked.** Intake tests covered invalid/duplicate requests and pending creation. Decision tests covered confirmation, decline, capacity limits and rollback. The later [pattern comparison](#state-pattern-comparison) records the actual alternatives and retention decision.
-- **What's next.** Confirm the shared contract and contribution records, attach Member A's revision, and complete the assigned human cross-reviews.
+- **What's next.** Confirm the shared contract and contribution records, integrate Anabhayan's published revision, and complete the remaining human cross-reviews.
 
 ## Review 3
 
 - **What changed.** Integrated Jasdeep's receipt/history branch with the coordinator transaction and shared specification. The receipt displays the same persisted decision and its ordered events.
 - **What was checked.** The combined original suite passed 33 tests. After the State experiment and coordinator boundary fix, 67 tests passed. Coverage includes full-shift refusal, competing approvals, stale forms, receipt history and restart persistence.
-- **What's next.** Publish the integrated revision for team approval and record the simulated-customer change decision and actual classmate observation.
+- **What's next.** Combine the latest A+B+C changes, rerun the integrated checks, and record the simulated-customer change decision and actual classmate observation.
 
 ## Review 4
 
@@ -195,11 +201,11 @@ On a fresh demo database, the three seeded Pantry packing requests support two c
 
 ## Team submissions
 
-Reviews 2–4 are due December 7, 2026 at 2:30 p.m. ET. After publication, all teammates use this shared record's Review 2, Review 3 and Review 4 section links in their own Canvas boxes, together with one accurate personal contribution line.
+Reviews 2–4 are due December 7, 2026 at 2:30 p.m. ET. All teammates use the final team-approved revision of this shared record's Review 2, Review 3 and Review 4 section links in their own Canvas boxes, together with one accurate personal contribution line.
 
 | Member | Evidence for their personal line | Portfolio article URL |
 | --- | --- | --- |
-| A | Link the actual intake revision, tests and cross-review once available | Pending |
+| A | Intake redesign at `5b2d99b`, reported 28-test run and dashboard cross-review in A's handoff | Pending |
 | B | Dashboard/transaction code, pattern experiment and AI-assisted integration checks; validate the personal walkthrough | Pending |
 | C | Receipt/history revision, shared specification and reported Mac/manual checks | Pending |
 

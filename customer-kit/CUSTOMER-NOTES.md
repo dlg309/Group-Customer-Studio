@@ -47,7 +47,7 @@ team. Replace Pending only after a real team decision or observed result.
 ## Final acceptance: Pending
 
 - Chosen revision / reproducible setup: Pending.
-- Local intake, decision, receipt, refusal and restart checks are linked in [Review 4](../README.md#review-4). B+C integration is checked locally. Team approval, publication and simulated acceptance remain open.
+- Local intake, decision, receipt, refusal and restart checks are linked in [Review 4](../README.md#review-4). The checked B+C branch is published. Latest A+B+C integration, team approval and simulated acceptance remain open.
 - Simulated customer's acceptance / remaining gaps: Pending.
 - Real peer evidence is tracked separately in the [project record](../README.md#real-classmate-usability).
 - Each member's actual contribution and AI/starter help: Pending.
