@@ -42,8 +42,8 @@ def test_decision_and_history_survive_reopen(app, store, target):
 
 
 @pytest.mark.parametrize("first", ["approved", "rejected"])
-@pytest.mark.parametrize("second", ["approved", "rejected", "pending"])
-def test_terminal_decision_preserves_all_rows(store, first, second):
+@pytest.mark.parametrize("second", ["approved", "rejected"])
+def test_redeciding_without_pending_preserves_all_rows(store, first, second):
     store.transition(1, first)
     before = state(store)
     with pytest.raises(DecisionError):

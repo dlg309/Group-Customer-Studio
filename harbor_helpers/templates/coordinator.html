@@ -1,59 +1,63 @@
 {% extends 'base.html' %}
 {% block title %}Coordinator dashboard{% endblock %}
 {% block content %}
-  <h1>Coordinator dashboard</h1>
+  <header class="page-heading">
+    <p class="eyebrow">THE COMMUNITY AT A GLANCE</p>
+    <h1>Coordinator dashboard</h1>
+    <p>A clear view of who’s helping, where there’s room, and what needs your review.</p>
+  </header>
   <section aria-labelledby="capacity">
-    <h2 id="capacity">Shift capacity</h2>
+    <div class="section-heading"><h2 id="capacity">Shift capacity</h2><span class="hint">December 12–15, 2026 · Eastern Time</span></div>
     <div class="cards">
-      {% for shift in shifts %}
-      <article class="card" aria-label="{{ shift.label }}">
+      {% for shift in shifts|schedule_order %}
+      {% set full = shift.approved >= shift.maximum_capacity %}
+      <article class="card {% if full %}at-capacity{% endif %}" aria-label="{{ shift.label }}">
         <div class="card-title"><h3>{{ shift.label }}</h3>
-            {% if shift.approved >= shift.maximum_capacity %}<strong class="status pending">Full</strong>{% endif %}
-          </div>
-        <p class="places"><b>{{ shift.maximum_capacity - shift.approved }}</b> / {{ shift.maximum_capacity }} places open</p>
-        <progress value="{{ shift.approved }}" max="{{ shift.maximum_capacity or 1 }}" aria-label="Places confirmed for {{ shift.label }}"></progress>
+          {% if full %}<span class="status neutral">{{ 'Overbooked' if shift.approved > shift.maximum_capacity else 'Full' }}</span>{% else %}<span class="status available">Open</span>{% endif %}
+        </div>
+        <p class="card-date">{{ shift_details.get(shift.label, {}).get('date', 'Date to be announced') }}</p>
+        <p class="places"><b>{{ shift.approved }} <span>/ {{ shift.maximum_capacity }}</span></b> spots filled</p>
+        <progress value="{{ shift.approved }}" max="{{ shift.maximum_capacity or 1 }}" aria-label="Spots filled for {{ shift.label }}"></progress>
         <p class="counts">{{ shift.approved }} confirmed · {{ shift.pending }} pending review</p>
       </article>
       {% endfor %}
     </div>
   </section>
   <section id="queue" tabindex="-1" aria-labelledby="queue-title">
-    <h2 id="queue-title">Request queue</h2>
-    <p class="hint">Only confirmed requests use a place.</p>
-    <nav aria-label="Filter requests by status">
+    <div class="section-heading queue-heading"><div><h2 id="queue-title">Request queue</h2><p class="hint">Only confirmed requests use a place. Pending requests need your review.</p></div><span class="queue-total">{{ filter_counts.all }} total requests</span></div>
+    <nav class="filter-tabs" aria-label="Filter requests by status">
       {% for item in filters %}
-      <a href="{{ url_for('.dashboard', status=item) }}" {% if item == status %}aria-current="page"{% endif %}>{{ labels[item] }}</a>
+      <a href="{{ url_for('.dashboard', status=item) }}" {% if item == status %}aria-current="page"{% endif %}>{{ labels[item] }} ({{ filter_counts[item] }})</a>
       {% endfor %}
     </nav>
     {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
-    {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
     {% if requests %}
+    <div class="queue-columns" aria-hidden="true"><span>VOLUNTEER</span><span>SHIFT</span><span>STATUS & ACTIVITY</span><span>ACTIONS</span></div>
     <ul class="requests">
       {% for row in requests %}
+      {% set shift = shifts_by_id[row.shift_id] %}
       <li aria-label="Request {{ row.id }} for {{ row.volunteer_label }}">
-        <div><span class="rid">Request #{{ row.id }}</span><h3>{{ row.volunteer_label }}</h3></div>
-        <span>{{ row.shift_label }}</span>
-        <div><span class="status {{ row.status }}">{{ labels[row.status] }}</span>
-          {% if row.changed_at %}
-          <small class="history">{{ 'Submitted' if row.status == 'pending' else 'Decided' }}
-            <time datetime="{{ row.changed_at|replace(' ', 'T') }}Z">{{ row.changed_at[:16] }} UTC</time>
-          </small>
-          {% endif %}
+        <div class="request-person"><span class="avatar" aria-hidden="true">{{ row.volunteer_label[:1]|upper }}</span><div><span class="rid">Request #{{ row.id }}</span><h3>{{ row.volunteer_label }}</h3></div></div>
+        <div class="request-shift"><strong>{{ row.shift_label }}</strong><span class="history">{{ shift_details.get(row.shift_label, {}).get('date', 'Date to be announced') }}</span></div>
+        <div class="request-status"><span class="status {{ row.status }}">{{ labels[row.status] }}</span>
+          {% if row.submitted_at %}<small class="history">Submitted <time datetime="{{ row.submitted_at|replace(' ', 'T') }}Z" title="{{ row.submitted_at|exact_utc }}" tabindex="0" data-relative>{{ row.submitted_at|relative_time }}</time></small>{% endif %}
+          {% if row.status != 'pending' and row.changed_at %}<span class="sr-only">Decision recorded {{ row.changed_at|exact_utc }}</span>{% endif %}
         </div>
-        {% if row.status == 'pending' %}
-        <form method="post" action="{{ url_for('.transition', request_id=row.id, status=status) }}">
+        <form class="row-actions" method="post" action="{{ url_for('.transition', request_id=row.id, status=status) }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-          <button name="target_status" value="approved" aria-label="Confirm {{ row.volunteer_label }}">Confirm</button>
-          <button class="secondary" name="target_status" value="rejected" aria-label="Decline {{ row.volunteer_label }}">Decline</button>
+          <input type="hidden" name="expected_status" value="{{ row.status }}">
+          {% if row.status == 'pending' %}
+            {% if shift.approved >= shift.maximum_capacity %}<button class="overbook" name="target_status" value="overbook" aria-label="Overbook {{ row.volunteer_label }}">Overbook</button>{% else %}<button name="target_status" value="approved" aria-label="Confirm {{ row.volunteer_label }}">Confirm</button>{% endif %}
+            <button class="secondary" name="target_status" value="rejected" aria-label="Decline {{ row.volunteer_label }}">Decline</button>
+          {% else %}
+            <button class="subtle" name="target_status" value="pending" aria-label="Move {{ row.volunteer_label }} to pending">Move to Pending</button>
+          {% endif %}
         </form>
-        {% else %}
-        <span class="hint">Decision final</span>
-        {% endif %}
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="empty">{{ {'all':'No requests yet.', 'pending':'No requests pending review.', 'approved':'No confirmed requests.', 'rejected':'No declined requests.'}[status] }} {% if status == 'pending' %}<a href="{{ url_for('volunteer.shifts') }}">Request a shift</a> to add one to this queue.{% endif %}</p>
+    <div class="empty"><span class="empty-icon" aria-hidden="true">✓</span><h3>{{ {'all':'No requests yet.', 'pending':'No requests pending review.', 'approved':'No confirmed requests.', 'rejected':'No declined requests.'}[status] }}</h3><p>{% if status == 'pending' %}You’re all caught up. New requests will appear here.{% elif status == 'all' %}Volunteer requests will appear here when submitted.{% else %}Requests you {{ 'confirm' if status == 'approved' else 'decline' }} will appear here.{% endif %}</p></div>
     {% endif %}
   </section>
 {% endblock %}

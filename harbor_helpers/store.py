@@ -43,6 +43,8 @@ class CoordinatorStore:
                 """
                 SELECT r.id, r.volunteer_label, r.status, r.shift_id, s.label AS shift_label,
                        (SELECT h.changed_at FROM request_status_history AS h
+                        WHERE h.request_id = r.id ORDER BY h.id LIMIT 1) AS submitted_at,
+                       (SELECT h.changed_at FROM request_status_history AS h
                         WHERE h.request_id = r.id AND h.to_status = r.status
                         ORDER BY h.id DESC LIMIT 1) AS changed_at
                 FROM volunteer_requests AS r JOIN shifts AS s ON s.id = r.shift_id
@@ -68,9 +70,7 @@ class CoordinatorStore:
     def submit(self, volunteer_label, shift_id):
         label = volunteer_label.strip()
         if not 1 <= len(label) <= 40:
-            raise DecisionError(
-                "Use a fictional volunteer label of 1 to 40 characters.", 400
-            )
+            raise DecisionError("Enter a volunteer name of 1 to 40 characters.", 400)
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             if not db.execute(
@@ -95,12 +95,14 @@ class CoordinatorStore:
             )
             return row.lastrowid
 
-    def transition(self, request_id, target_status):
+    def transition(
+        self, request_id, target_status, *, expected_status=None, overbook=False
+    ):
         with closing(self.connect()) as db, db:
             # Serialize writers before reading status or counting occupied places.
             db.execute("BEGIN IMMEDIATE")
-            if target_status not in ("approved", "rejected"):
-                raise DecisionError("Choose Confirm or Decline for this request.", 400)
+            if target_status not in STATUS_LABELS:
+                raise DecisionError("Choose a valid request status.", 400)
             record = db.execute(
                 """SELECT r.status, r.shift_id, s.maximum_capacity
                    FROM volunteer_requests AS r JOIN shifts AS s ON s.id = r.shift_id
@@ -109,16 +111,38 @@ class CoordinatorStore:
             ).fetchone()
             if record is None:
                 raise DecisionError("This request could not be found.", 404)
-            if record["status"] != "pending":
+            if expected_status is not None and expected_status != record["status"]:
                 raise DecisionError(
-                    f"Request #{request_id} is already {STATUS_LABELS[record['status']].lower()}. Its decision is final."
+                    "This request changed since you opened it. Refresh the queue and try again."
+                )
+            if target_status == "pending":
+                if record["status"] == "pending":
+                    raise DecisionError("This request is already pending review.", 400)
+                active = db.execute(
+                    """SELECT other.volunteer_label, current.volunteer_label AS current_label FROM volunteer_requests AS other
+                       JOIN volunteer_requests AS current ON current.id = ?
+                       WHERE other.id != current.id AND other.shift_id = current.shift_id
+                       AND other.status IN ('pending', 'approved')""",
+                    (request_id,),
+                )
+                if any(
+                    row["volunteer_label"].strip().casefold()
+                    == row["current_label"].strip().casefold()
+                    for row in active
+                ):
+                    raise DecisionError(
+                        "This volunteer already has an active request for this shift."
+                    )
+            elif record["status"] != "pending":
+                raise DecisionError(
+                    f"Request #{request_id} is already {STATUS_LABELS[record['status']].lower()}. Move it to pending before changing the decision."
                 )
             if target_status == "approved":
                 approved = db.execute(
                     "SELECT COUNT(*) FROM volunteer_requests WHERE shift_id = ? AND status = 'approved'",
                     (record["shift_id"],),
                 ).fetchone()[0]
-                if approved >= record["maximum_capacity"]:
+                if approved >= record["maximum_capacity"] and not overbook:
                     raise DecisionError(
                         f"Shift full. Request #{request_id} is still pending review."
                     )

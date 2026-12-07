@@ -24,7 +24,15 @@ def active_filter():
 
 
 def render_queue(status, error=None):
-    shifts, requests = current_app.extensions["coordinator_store"].dashboard(status)
+    shifts, all_requests = current_app.extensions["coordinator_store"].dashboard("all")
+    counts = {
+        item: sum(row["status"] == item for row in all_requests)
+        for item in STATUS_LABELS
+    }
+    counts["all"] = len(all_requests)
+    requests = [
+        row for row in all_requests if status == "all" or row["status"] == status
+    ]
     return render_template(
         "coordinator.html",
         shifts=shifts,
@@ -33,6 +41,8 @@ def render_queue(status, error=None):
         filters=FILTERS,
         labels=FILTERS,
         error=error,
+        filter_counts=counts,
+        shifts_by_id={shift["id"]: shift for shift in shifts},
     )
 
 
@@ -49,9 +59,25 @@ def transition(request_id):
             status, "Refresh the queue and try your decision again."
         ), 400
     target = request.form.get("target_status")
+    store = current_app.extensions["coordinator_store"]
+    if target == "overbook":
+        if request.form.get("capacity_override") != "yes":
+            record = store.receipt(request_id)
+            if record is None:
+                abort(404)
+            return render_template("overbook.html", row=record, status=status)
+        target = "approved"
     try:
-        current_app.extensions["coordinator_store"].transition(request_id, target)
+        store.transition(
+            request_id,
+            target,
+            expected_status=request.form.get("expected_status"),
+            overbook=request.form.get("target_status") == "overbook"
+            and request.form.get("capacity_override") == "yes",
+        )
     except DecisionError as exc:
         return render_queue(status, str(exc)), exc.http_status
-    flash(f"Request #{request_id} {STATUS_LABELS[target].lower()}.")
+    flash(
+        f"Request #{request_id} {'moved to pending review' if target == 'pending' else STATUS_LABELS[target].lower()}."
+    )
     return redirect(url_for(".dashboard", status=status), code=303)

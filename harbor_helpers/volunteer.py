@@ -2,6 +2,7 @@ from flask import (
     Blueprint,
     abort,
     current_app,
+    flash,
     redirect,
     render_template,
     request,
@@ -32,9 +33,7 @@ def shifts():
             except DecisionError as exc:
                 error, status_code = str(exc), exc.http_status
                 invalid_fields = {
-                    "Use a fictional volunteer label of 1 to 40 characters.": (
-                        "label",
-                    ),
+                    "Enter a volunteer name of 1 to 40 characters.": ("label",),
                     "Choose a shift from the list.": ("shift",),
                     "This volunteer already has an active request for this shift.": (
                         "label",
@@ -42,7 +41,11 @@ def shifts():
                     ),
                 }.get(error, ())
             else:
-                return redirect(url_for(".receipt", request_id=request_id), code=303)
+                record = store.receipt(request_id)
+                flash(
+                    f"Request #{request_id} submitted for {record['shift_label']}. Pending coordinator review."
+                )
+                return redirect(url_for(".shifts"), code=303)
     shift_totals, _ = store.dashboard("approved")
     return render_template(
         "shifts.html",

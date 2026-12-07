@@ -2,7 +2,7 @@
 
 FA26-IS218003 · Group Customer Studio · Member B coordinator dashboard
 
-A trusted local coordinator reviews fictional shift requests. Use **Request a shift** to submit a synthetic request and **Coordinator dashboard** to decide it. The dashboard opens to the pending queue and shows how many places each shift still has. The [shared customer notes](customer-kit/CUSTOMER-NOTES.md#coordinator-handoff-contract) record the status mapping and proposed team interfaces.
+A volunteer shift scheduler with a shared SQLite request queue, volunteer intake, and coordinator decisions. Use **Request a shift** to submit a synthetic request and **Coordinator dashboard** to decide it. The dashboard opens to the pending queue and shows how many places each shift still has. The [shared customer notes](customer-kit/CUSTOMER-NOTES.md#coordinator-handoff-contract) record the status mapping and proposed team interfaces.
 
 ## Run in the VS Code terminal
 
@@ -15,7 +15,19 @@ python -m venv .venv
 .\.venv\Scripts\python -m flask --app harbor_helpers run --host 127.0.0.1 --port 5182
 ```
 
-Open the [local coordinator dashboard](http://127.0.0.1:5182/coordinator/). The initializer creates three two-place shifts and four synthetic pending requests. Running it again preserves decisions in `instance/harbor-demo.sqlite3`. Keep this demo on loopback. Public deployment requires server-side coordinator authorization and a private queue.
+Open the [local coordinator dashboard](http://127.0.0.1:5182/coordinator/). The initializer creates three two-place shifts and five sample requests: three confirmed, one pending, and one declined. Running it again preserves decisions in `instance/harbor-demo.sqlite3`. Keep this demo on loopback. Public deployment requires server-side coordinator authorization and a private queue.
+
+## Finalized scheduling experience
+
+Both views share the forest green and off-white palette, serif headings, responsive cards, and clear role indicators. The volunteer form validates a selected shift and a nonblank name before enabling submission. Successful submissions return to a cleared form with a dismissible confirmation and persist in the coordinator queue.
+
+The dashboard shows spots filled, counts every filter from the same database snapshot, and provides relative submission times with exact UTC timestamps on hover or keyboard focus. Full shifts offer an amber **Overbook** action that requires a separate confirmation; an ordinary Confirm request still cannot exceed capacity. Confirmed and declined requests can move back to pending, with capacity, duplicate checks, and status history updated in the same transaction. Stale actions produce a visible conflict message.
+
+The three scheduled shifts run December 12–15, 2026, in Eastern Time. Their dates, locations, and role notes are maintained in `harbor_helpers/presentation.py`. Full-shift requests remain pending for coordinator review; they do not reserve a place.
+
+For an existing legacy sample database, `python -m flask --app harbor_helpers polish-samples` refreshes the four original fixture names and adds a declined example. It preserves existing request IDs, decisions, and history and can be run again safely.
+
+The current test suite covers submission/reset, mobile and desktop layouts, live filter counts, capacity refusal and explicit overbooking, undo, stale decisions, duplicate names, concurrent confirmations, and durable history. Tests use temporary databases rather than the running app’s records.
 
 ## Owners and cross-review
 

@@ -6,8 +6,9 @@ import click
 from flask import Flask, redirect, url_for
 
 from .coordinator import coordinator
-from .demo import initialize_demo
+from .demo import initialize_demo, polish_samples
 from .forms import csrf_token
+from .presentation import SHIFT_DETAILS, exact_utc, relative_time, schedule_order
 from .store import STATUS_LABELS, CoordinatorStore
 from .volunteer import volunteer
 
@@ -26,7 +27,12 @@ def create_app(config=None, *, store=None):
     )
     app.register_blueprint(coordinator)
     app.register_blueprint(volunteer)
-    app.jinja_env.globals.update(csrf_token=csrf_token, status_labels=STATUS_LABELS)
+    app.jinja_env.globals.update(
+        csrf_token=csrf_token, status_labels=STATUS_LABELS, shift_details=SHIFT_DETAILS
+    )
+    app.jinja_env.filters.update(
+        relative_time=relative_time, exact_utc=exact_utc, schedule_order=schedule_order
+    )
 
     @app.get("/")
     def index():
@@ -37,5 +43,11 @@ def create_app(config=None, *, store=None):
         """Create the synthetic local demo once."""
         initialized = initialize_demo(app.extensions["coordinator_store"])
         click.echo("Demo ready." if initialized else "Existing demo preserved.")
+
+    @app.cli.command("polish-samples")
+    def polish_demo_samples():
+        """Update legacy sample names and add a declined sample without resetting decisions."""
+        polish_samples(app.extensions["coordinator_store"])
+        click.echo("Sample names refreshed; existing decisions preserved.")
 
     return app

@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Confirm overbooking{% endblock %}
+{% block content %}
+<header class="page-heading"><p class="eyebrow">CAPACITY CHECK</p><h1>Make an extra place?</h1></header>
+<section class="card overbook-prompt" aria-labelledby="overbook-title">
+  <span class="status pending">Capacity override</span>
+  <h2 id="overbook-title">Overbook {{ row.shift_label }}?</h2>
+  <p>Confirming request #{{ row.id }} for <strong>{{ row.volunteer_label }}</strong> may exceed this shift’s capacity. Check with the team before adding an extra volunteer.</p>
+  <form method="post" action="{{ url_for('.transition', request_id=row.id, status=status) }}" class="prompt-actions">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="expected_status" value="pending">
+    <input type="hidden" name="capacity_override" value="yes">
+    <button class="overbook" name="target_status" value="overbook">Confirm overbooking</button>
+    <a class="button-link secondary" href="{{ url_for('.dashboard', status=status) }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}
