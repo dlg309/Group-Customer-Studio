@@ -1,20 +1,50 @@
 {% extends 'base.html' %}
 {% block title %}Request a shift{% endblock %}
+{% block styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='volunteer-intake.css') }}">
+{% endblock %}
 {% block content %}
-  <h1>Request a shift</h1>
-  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
-  <form method="post" class="card intake">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <label for="volunteer">Fictional volunteer label</label>
-    <input id="volunteer" name="volunteer_label" required maxlength="40" value="{{ request.form.get('volunteer_label', '') }}">
-    <label for="shift">Shift</label>
-    <select id="shift" name="shift_id" required>
-      <option value="">Choose a shift</option>
-      {% for shift in shifts %}
-        <option value="{{ shift.id }}" {% if request.form.get('shift_id') == shift.id|string %}selected{% endif %}>{{ shift.label }}</option>
-      {% endfor %}
-    </select>
-    <p class="hint">A coordinator reviews each request. Submitting reserves no place.</p>
-    <button>Submit request</button>
-  </form>
+  <section class="volunteer-intake" aria-labelledby="intake-title">
+    <header class="intake-heading">
+      <h1 id="intake-title">Request a shift</h1>
+      <p>Choose where you’d like to help. A coordinator will review your request.</p>
+    </header>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% if error %}<p class="intake-error" id="intake-error" role="alert" tabindex="-1" autofocus>{{ error }}</p>{% endif %}
+      <fieldset aria-describedby="shift-hint">
+        <legend>Choose a shift</legend>
+        <p id="shift-hint">Availability reflects confirmed places. You can still request a full shift.</p>
+        <div class="shift-options">
+          {% for shift in shifts %}
+            {% set open_places = shift.maximum_capacity - shift.approved %}
+            <label class="shift-option">
+              <input type="radio" name="shift_id" value="{{ shift.id }}" required
+                aria-labelledby="shift-name-{{ shift.id }}"
+                aria-describedby="shift-availability-{{ shift.id }}{% if 'shift' in invalid_fields %} intake-error{% endif %}"
+                {% if 'shift' in invalid_fields %}aria-invalid="true"{% endif %}
+                {% if request.form.get('shift_id') == shift.id|string %}checked{% endif %}>
+              <span class="shift-name" id="shift-name-{{ shift.id }}">{{ shift.label }}</span>
+              <span class="shift-availability" id="shift-availability-{{ shift.id }}">
+                {% if open_places == 0 %}Full · {% endif %}{{ open_places }} of {{ shift.maximum_capacity }}
+                {{ 'place' if shift.maximum_capacity == 1 else 'places' }} open
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="intake-details">
+        <label for="volunteer">Fictional volunteer label</label>
+        <input id="volunteer" name="volunteer_label" required maxlength="40"
+          aria-describedby="label-hint{% if 'label' in invalid_fields %} intake-error{% endif %}"
+          {% if 'label' in invalid_fields %}aria-invalid="true"{% endif %}
+          value="{{ request.form.get('volunteer_label', '') }}">
+        <p id="label-hint">Use an invented label with 1–40 characters.</p>
+        <div class="intake-submit">
+          <p>Requests start as <strong>Pending review</strong>. Submitting reserves no place.</p>
+          <button type="submit">Submit request</button>
+        </div>
+      </div>
+    </form>
+  </section>
 {% endblock %}

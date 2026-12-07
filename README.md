@@ -21,9 +21,9 @@ Open the [local coordinator dashboard](http://127.0.0.1:5182/coordinator/). The 
 
 | Member | Responsibility | Cross-review |
 | --- | --- | --- |
-| A | Volunteer intake, validation and pending receipt | B's dashboard UX |
+| Anabhayan | Volunteer intake, validation and pending receipt | B's dashboard UX |
 | B | Coordinator queue, decision wiring and tests | C's SQLite operations, capacity and history |
-| C | Shared store, transition rules, history and durability | A's intake validation |
+| C | Shared store, transition rules, history and durability | Anabhayan’s intake validation |
 
 **Integration status.** The checkout and remote contained only the initial README and local customer kit when Member B work began. The runnable SQLite adapter and demo fixtures in this checkout are AI-assisted Member B integration work. Team sign-off and a review of C's actual revision remain open. The app factory accepts a replacement store through `create_app(store=...)`.
 
@@ -31,7 +31,7 @@ Open the [local coordinator dashboard](http://127.0.0.1:5182/coordinator/). The 
 
 - **What changed.** Built the [coordinator routes](harbor_helpers/coordinator.py), [dashboard](harbor_helpers/templates/coordinator.html) and [SQLite decision adapter](harbor_helpers/store.py). Each request carries its ID, shift, status and available actions.
 - **What was checked.** The [Flask route tests](tests/test_coordinator.py) cover the full-shift refusal, declining while full, invalid decisions and form protection.
-- **What's next.** A, B and C confirm the proposed schema, status labels, form fields and store interface in the shared notes before feature PRs. A reviews the dashboard.
+- **What's next.** Anabhayan and Members B and C confirm the proposed schema, status labels, form fields and store interface in the shared notes before feature PRs. Anabhayan reviews the dashboard.
 
 ## Review 3
 
@@ -64,7 +64,7 @@ Ruff lint and format checks and Prettier's CSS check passed locally. The [GitHub
 
 - **What changed.** Connected the [local request form and persisted receipt](harbor_helpers/volunteer.py) to the coordinator queue. Pending rows offer Confirm and Decline. Final rows show the decision time, full cards say Full, and an empty pending queue links to intake.
 - **What was checked.** In Chromium on port 5182, Sandpiper (#5), Kestrel (#6) and Wren (#7) requested Garden crew. All three entered Pending review with two places still open. Confirming #5 and #6 filled it. Confirming #7 or declining #5 from a stale tab returned 409 with a visible explanation. Both refusals preserved every stored row. After stopping and starting Flask, all three shifts, eight requests and their history rows matched the pre-restart snapshot. The automated suite also covered successful decline, filtered empty states and receipt updates.
-- **What still needs work.** A and C review the local intake and store contracts against their implementations. B's cross-review of C, a simulated customer decision and real classmate evidence remain pending.
+- **What still needs work.** Anabhayan and Member C review the local intake and store contracts against their implementations. B's cross-review of C, a simulated customer decision and real classmate evidence remain pending.
 
 ### Simulated customer change
 
