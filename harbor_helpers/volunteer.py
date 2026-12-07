@@ -1,6 +1,5 @@
 from flask import (
     Blueprint,
-    abort,
     current_app,
     redirect,
     render_template,
@@ -52,9 +51,12 @@ def shifts():
     ), status_code
 
 
+@volunteer.get("/requests/<request_id>", endpoint="invalid_receipt")
 @volunteer.get("/requests/<int:request_id>")
 def receipt(request_id):
-    record = current_app.extensions["coordinator_store"].receipt(request_id)
-    if record is None:
-        abort(404)
-    return render_template("receipt.html", row=record)
+    if isinstance(request_id, int) and request_id <= 2**63 - 1:
+        store = current_app.extensions["coordinator_store"]
+        record, history = store.receipt_with_history(request_id)
+        if record is not None:
+            return render_template("receipt.html", row=record, history=history)
+    return render_template("receipt.html", row=None), 404

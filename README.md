@@ -19,11 +19,13 @@ Open the [local coordinator dashboard](http://127.0.0.1:5182/coordinator/). The 
 
 ## Owners and cross-review
 
+Proposed ownership from the revised shared specification. Team sign-off is pending.
+
 | Member | Responsibility | Cross-review |
 | --- | --- | --- |
-| Anabhayan | Volunteer intake, validation and pending receipt | B's dashboard UX |
-| B | Coordinator queue, decision wiring and tests | C's SQLite operations, capacity and history |
-| C | Shared store, transition rules, history and durability | Anabhayan’s intake validation |
+| Anabhayan (A) | Volunteer intake, availability and validation | B's dashboard and decision workflow |
+| B | Coordinator dashboard, decision and capacity rules, and pattern experiment | C's receipt, history and durability |
+| C | Receipt, read-only history retrieval and durability checks | Anabhayan's intake and validation |
 
 **Integration status.** The checkout and remote contained only the initial README and local customer kit when Member B work began. The runnable SQLite adapter and demo fixtures in this checkout are AI-assisted Member B integration work. Team sign-off and a review of C's actual revision remain open. The app factory accepts a replacement store through `create_app(store=...)`.
 
@@ -31,13 +33,16 @@ Open the [local coordinator dashboard](http://127.0.0.1:5182/coordinator/). The 
 
 - **What changed.** Built the [coordinator routes](harbor_helpers/coordinator.py), [dashboard](harbor_helpers/templates/coordinator.html) and [SQLite decision adapter](harbor_helpers/store.py). Each request carries its ID, shift, status and available actions.
 - **What was checked.** The [Flask route tests](tests/test_coordinator.py) cover the full-shift refusal, declining while full, invalid decisions and form protection.
-- **What's next.** Anabhayan and Members B and C confirm the proposed schema, status labels, form fields and store interface in the shared notes before feature PRs. Anabhayan reviews the dashboard.
+- **Member A.** [Anabhayan’s first working slice](MEMBER-A-HANDOFF.md#review-2--first-working-slice) documents the redesigned intake and validation.
+- **Member C.** The [receipt contribution record](MEMBER-C-RECEIPT.md#my-manual-verification-on-mac) covers submission, the Pending review receipt and persistence in the local slice.
+- **What's next.** Anabhayan and Members B and C confirm the proposed schema, status labels, form fields and store interface in the shared notes.
 
 ## Review 3
 
 - **What changed.** Added independent database, HTTP and browser checks. The decision transaction takes SQLite's write lock before counting approved requests and commits the update and history together.
 - **What was checked.** On Windows, 22 pytest cases passed, including mobile and desktop Chromium. Two writers raced for one place. Exactly one succeeded, the other stayed pending, and only the winner gained decision history. Forcing a history insert failure also rolled back the status. [Decision tests](tests/test_decisions.py) · [Intake tests](tests/test_intake.py) · [Browser tests](tests/test_browser.py)
-- **What's next.** Run the same contract cases against C's store, record the reviewed commit and explain any difference. The local checks cover B's provisional implementation.
+- **Member A.** [Anabhayan’s integrated-build evidence](MEMBER-A-HANDOFF.md#review-3--integrated-build) covers intake validation, availability and keyboard recovery.
+- **Member C.** The [receipt contribution record](MEMBER-C-RECEIPT.md#automated-checks) covers the decision-to-receipt workflow and the full local Mac suite. Cross-review and final team integration are pending.
 
 ### Reproduce the checks
 
@@ -62,9 +67,11 @@ Ruff lint and format checks and Prettier's CSS check passed locally. The [GitHub
 
 ## Review 4
 
+[Anabhayan’s intake handoff and dashboard cross-review](MEMBER-A-HANDOFF.md) · [Member C’s request receipt contribution, manual verification and demo](MEMBER-C-RECEIPT.md)
+
 - **What changed.** Connected the [local request form and persisted receipt](harbor_helpers/volunteer.py) to the coordinator queue. Pending rows offer Confirm and Decline. Final rows show the decision time, full cards say Full, and an empty pending queue links to intake.
 - **What was checked.** In Chromium on port 5182, Sandpiper (#5), Kestrel (#6) and Wren (#7) requested Garden crew. All three entered Pending review with two places still open. Confirming #5 and #6 filled it. Confirming #7 or declining #5 from a stale tab returned 409 with a visible explanation. Both refusals preserved every stored row. After stopping and starting Flask, all three shifts, eight requests and their history rows matched the pre-restart snapshot. The automated suite also covered successful decline, filtered empty states and receipt updates.
-- **What still needs work.** Anabhayan and Member C review the local intake and store contracts against their implementations. B's cross-review of C, a simulated customer decision and real classmate evidence remain pending.
+- **What still needs work.** Member B’s review of the receipt, Member C’s review of Anabhayan’s intake, real classmate evidence, simulated customer acceptance and final team integration are pending.
 
 ### Simulated customer change
 

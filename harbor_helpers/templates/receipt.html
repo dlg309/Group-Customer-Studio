@@ -1,11 +1,66 @@
 {% extends 'base.html' %}
-{% block title %}Request #{{ row.id }}{% endblock %}
+{% block title %}{% if row %}Request #{{ row.id }}{% else %}Request not found{% endif %}{% endblock %}
 {% block content %}
-  <h1>Request #{{ row.id }}</h1>
-  <section class="card intake" aria-label="Request receipt">
-    <h2>{{ row.shift_label }}</h2>
-    <p>{{ row.volunteer_label }}</p>
-    <strong class="status {{ row.status }}">{{ status_labels[row.status] }}</strong>
-    <p>{{ {'pending':'Awaiting a coordinator decision. No place is reserved.', 'approved':'A place is reserved for this volunteer.', 'rejected':'This request is closed. No place was reserved.'}[row.status] }}</p>
-  </section>
+  <div class="receipt">
+    {% if row %}
+      {% set explanations = {
+        'pending': 'Your request is awaiting a coordinator decision. No place is reserved.',
+        'approved': 'The coordinator confirmed your request. You have a place on this shift.',
+        'rejected': 'The coordinator declined your request. No place was reserved, and this request is closed.'
+      } %}
+      <h1>Request #{{ row.id }}</h1>
+      <section class="card" aria-labelledby="receipt-status">
+        <h2 id="receipt-status">Current status</h2>
+        <p><strong class="status {{ row.status }}">{{ status_labels[row.status] }}</strong></p>
+        <p>{{ explanations[row.status] }}</p>
+        <dl class="receipt-details">
+          <div><dt>Volunteer label</dt><dd>{{ row.volunteer_label }}</dd></div>
+          <div><dt>Selected shift</dt><dd>{{ row.shift_label }}</dd></div>
+        </dl>
+      </section>
+      <section class="card" aria-labelledby="receipt-progress">
+        <h2 id="receipt-progress">Status progression</h2>
+        <ol class="receipt-steps" role="list">
+          <li {% if row.status == 'pending' %}aria-current="step"{% endif %}>
+            <strong>Pending review · {% if row.status == 'pending' %}Current{% else %}Complete{% endif %}</strong>
+            <p>Request received.</p>
+          </li>
+          <li {% if row.status != 'pending' %}aria-current="step"{% endif %}>
+            {% if row.status == 'pending' %}
+              <strong>Decision · Next</strong>
+              <p>Confirmed or Declined.</p>
+            {% else %}
+              <strong>{{ status_labels[row.status] }} · Current</strong>
+              <p>Final decision recorded.</p>
+            {% endif %}
+          </li>
+        </ol>
+      </section>
+      <section class="card" aria-labelledby="receipt-history">
+        <h2 id="receipt-history">Status history</h2>
+        {% if history %}
+          <ol class="receipt-events" role="list">
+            {% for event in history %}
+              <li>
+                {% if event.from_status %}
+                  {{ status_labels[event.from_status] }} → {{ status_labels[event.to_status] }}
+                {% else %}
+                  Request submitted · {{ status_labels[event.to_status] }}
+                {% endif %}
+                <time datetime="{{ event.changed_at | replace(' ', 'T') }}Z">{{ event.changed_at }} UTC</time>
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p>No status events are recorded for this request yet.</p>
+        {% endif %}
+      </section>
+    {% else %}
+      <h1>Request not found</h1>
+      <div class="card">
+        <p>Check the request link for a typo, or return to the volunteer form.</p>
+      </div>
+    {% endif %}
+    <a class="receipt-back" href="{{ url_for('volunteer.shifts') }}">Back to request a shift</a>
+  </div>
 {% endblock %}
