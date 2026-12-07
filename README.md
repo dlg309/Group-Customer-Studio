@@ -18,7 +18,7 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 | [Customer notes](customer-kit/CUSTOMER-NOTES.md) | The team's single simulated-customer agreement, contract and open decisions |
 | [Team responsibilities](#owners-and-cross-review) | Ownership, implementation evidence and review assignments |
 | [Verification](#reproduce-the-checks) | Setup-independent checks and actual results |
-| [Reviews 2–4](#review-2) | Shared progress summaries and submission evidence |
+| [Reviews 2–4](#review-2--first-working-slice) | Shared progress summaries and submission evidence |
 | [Anabhayan's contribution record](MEMBER-A-HANDOFF.md) | Intake design, reported checks and dashboard cross-review |
 | [Member B walkthrough](MEMBER-B-WALKTHROUGH.md) | Approval transaction, race, pattern decision and receipt/history explanation |
 | [Jasdeep's contribution record](MEMBER-C-RECEIPT.md) | Receipt design, implementation and his reported Mac checks |
@@ -134,11 +134,25 @@ $env:TMP = $env:TEMP
 
 Pytest reported one dependency deprecation warning. The [CI workflow](.github/workflows/checks.yml) runs the complete suite, Ruff and CSS formatting. Its display name is “Harbor Helpers checks”.
 
-## Review 2
+## Review 2 — First Working Slice
 
-- **What changed.** Established the stored intake → pending receipt → coordinator queue workflow with validation, capacity summaries and permitted decisions. The shared baseline supplied the initial implementation.
-- **What was checked.** Intake tests covered invalid/duplicate requests and pending creation. Decision tests covered confirmation, decline, capacity limits and rollback. The later [pattern comparison](#state-pattern-comparison) records the actual alternatives and retention decision.
-- **What's next.** Confirm the shared contract and contribution records, review Anabhayan's integrated revision, and complete the remaining human cross-reviews.
+**Verified on [`28545df`](https://github.com/dlg309/Group-Customer-Studio/commit/28545dfbc07bbd4efa8e0315e1c5dcf015d1e32c).** The walkthrough used an isolated synthetic SQLite database and two local Flask-serving processes.
+
+| Check | Observed result |
+| --- | --- |
+| Save a valid request | Submitted **Review Two Fern** for Pantry packing. `POST /shifts/` returned **303** to receipt **#5**, which showed **Pending review**. The request appeared in the coordinator’s Pending review queue. Requests and history each grew from four rows to five. |
+| Reject invalid input | Submitted a whitespace-only label. The server returned **400** and displayed the label-length error. All five request rows and five history rows were unchanged. |
+| Restart and reopen | Stopped the first process and started the second against the same SQLite file without reseeding. The pending queue and receipt still showed **#5**. All request and history rows matched the pre-restart snapshot. |
+
+| Teammate | Individual contribution and cross-review status |
+| --- | --- |
+| Anabhayan Ahruran | Redesigned intake, displayed confirmed-only availability, and added validation and keyboard tests. [Technical dashboard cross-review recorded](MEMBER-A-HANDOFF.md#coordinator-dashboard-cross-review). Review of Diego’s pattern comparison remains pending. |
+| Diego G. | Built the coordinator dashboard, capacity and decision transaction, shared infrastructure, and integration checks. [AI-assisted receipt cross-review recorded](#member-b-cross-review-of-jasdeep). Diego’s personal walkthrough remains pending. |
+| Jasdeep Nagra | Built receipt status and history, read-only retrieval, and receipt tests. [Personal verification recorded](MEMBER-C-RECEIPT.md#automated-checks). Cross-review of Anabhayan’s intake remains pending. |
+
+**Design decision.** Diego’s [completed State-pattern comparison](#state-pattern-comparison) passed all 33 comparison cases. The simpler conditional approach was retained because it keeps the status and capacity checks in one transaction. The State alternative added dispatch and handlers without changing the behavior needed for this workflow.
+
+**Integration evidence.** The [shared verification record](#reproduce-the-checks) reports **73 passing local tests** and successful [integrated CI](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540). Real classmate feedback, an observed retest, and simulated customer agreement remain pending. See the [peer record](#real-classmate-usability) and [customer notes](customer-kit/CUSTOMER-NOTES.md).
 
 <a id="review-3"></a>
 
