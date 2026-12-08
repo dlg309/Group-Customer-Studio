@@ -90,10 +90,10 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url, store):
     with stale.expect_response(lambda r: "/transition" in r.url) as refusal:
         stale.get_by_role("button", name="Decline Osprey").click()
     assert refusal.value.status == 409
-    expect(stale.get_by_role("alert")).to_contain_text("already confirmed")
-    page.get_by_role("link", name="Confirmed", exact=True).click()
+    expect(stale.get_by_role("alert")).to_contain_text("changed since you opened it")
+    page.get_by_role("link", name="Confirmed (1)", exact=True).click()
     row = page.get_by_role("listitem").filter(has_text="Osprey")
-    expect(row).to_contain_text("Decision final")
+    expect(row).to_contain_text("Move to Pending")
     expect(row.locator("time")).to_be_visible()
     page.goto(receipt_url)
     expect(page.get_by_text("Confirmed · Current", exact=True)).to_be_visible()
