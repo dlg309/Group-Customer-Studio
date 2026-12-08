@@ -123,11 +123,13 @@ The detailed proposed schema, form field names and routes already exist in the [
 
 The label must contain 1–40 characters after trimming surrounding whitespace. Active requests are pending or approved; compare normalized labels case-insensitively for the same shift. Declined requests are inactive. Only approved requests count against capacity. Remaining places equal maximum capacity minus approved count. The server enforces these rules, not the page's controls.
 
-| Current status | Confirm | Decline |
-| --- | --- | --- |
-| Pending review | Allowed only if a place remains | Allowed even when full |
-| Confirmed | Rejected | Rejected |
-| Declined | Rejected | Rejected |
+| Current status | Confirm | Decline | Move to Pending |
+| --- | --- | --- | --- |
+| Pending review | Allowed only if a place remains | Allowed even when full | Rejected |
+| Confirmed | Rejected | Rejected | Allowed if no duplicate active request exists |
+| Declined | Rejected | Rejected | Allowed if no duplicate active request exists |
+
+Moving a Confirmed or Declined request back to Pending review reopens it and records a new history event without reserving capacity. Require the status shown when the coordinator opened the queue so stale forms cannot overwrite newer decisions.
 
 Use parameterized SQL, foreign keys and an atomic transaction for status and history updates. The existing adapter uses `BEGIN IMMEDIATE` to serialize writers before checking capacity. Rejected operations must leave stored records unchanged. Use the same database for receipt and queue reads.
 

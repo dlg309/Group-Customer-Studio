@@ -41,7 +41,7 @@
         <div class="request-shift"><strong>{{ row.shift_label }}</strong><span class="history">{{ shift_details.get(row.shift_label, {}).get('date', 'Date to be announced') }}</span></div>
         <div class="request-status"><span class="status {{ row.status }}">{{ labels[row.status] }}</span>
           {% if row.submitted_at %}<small class="history">Submitted <time datetime="{{ row.submitted_at|replace(' ', 'T') }}Z" title="{{ row.submitted_at|exact_utc }}" tabindex="0" data-relative>{{ row.submitted_at|relative_time }}</time></small>{% endif %}
-          {% if row.status != 'pending' and row.changed_at %}<span class="sr-only">Decision recorded {{ row.changed_at|exact_utc }}</span>{% endif %}
+          {% if row.status != 'pending' and row.changed_at %}<small class="history">Decision recorded <time datetime="{{ row.changed_at|replace(' ', 'T') }}Z" title="{{ row.changed_at|exact_utc }}" tabindex="0" data-relative>{{ row.changed_at|relative_time }}</time></small>{% endif %}
         </div>
         <form class="row-actions" method="post" action="{{ url_for('.transition', request_id=row.id, status=status) }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">

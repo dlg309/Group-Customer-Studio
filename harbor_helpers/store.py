@@ -118,8 +118,8 @@ class CoordinatorStore:
         with closing(self.connect()) as db, db:
             # Serialize writers before reading status or counting occupied places.
             db.execute("BEGIN IMMEDIATE")
-            if target_status not in ("approved", "rejected"):
-                raise DecisionError("Choose Confirm or Decline for this request.", 400)
+            if target_status not in STATUS_LABELS:
+                raise DecisionError("Choose a valid request status.", 400)
             if not 0 <= request_id <= 2**63 - 1:
                 raise DecisionError("This request could not be found.", 404)
             record = db.execute(
