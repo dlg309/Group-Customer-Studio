@@ -80,13 +80,13 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url, store):
     expect(page.get_by_text("Pending review · Current", exact=True)).to_be_visible()
     page.get_by_role("link", name="Coordinator dashboard").click()
     supply = page.get_by_role("article", name="Supply sorting")
-    expect(supply).to_contain_text("2 / 2 places open")
+    expect(supply).to_contain_text("0 / 2 spots filled")
     expect(supply).to_contain_text("1 pending review")
     stale = page.context.new_page()
     stale.goto(dashboard_url)
     page.get_by_role("button", name="Confirm Osprey").click()
     expect(page.get_by_role("status")).to_contain_text("confirmed")
-    expect(supply).to_contain_text("1 / 2 places open")
+    expect(supply).to_contain_text("1 / 2 spots filled")
     with stale.expect_response(lambda r: "/transition" in r.url) as refusal:
         stale.get_by_role("button", name="Decline Osprey").click()
     assert refusal.value.status == 409
