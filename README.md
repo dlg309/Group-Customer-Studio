@@ -10,6 +10,16 @@ Harbor Helpers helps a fictional volunteer organization collect shift requests, 
 
 Pending requests reserve no places. Only confirmed requests consume capacity. A failed decision leaves the request, capacity and history intact.
 
+## Public interactive demo
+
+The [GitHub Pages demo](https://dlg309.github.io/Group-Customer-Studio/) is a separate browser-only walkthrough in [`docs/`](docs/). It simulates the same three fixed shifts, pending requests, capacity checks, decisions and status history. The original Flask and SQLite application remains the tested local implementation.
+
+Choose **Customer view** to submit a fictional request, use **Switch role** to enter **Admin view** and decide it, then switch back to read the receipt. The two views are simulated roles; they are not password-protected accounts or a production authorization system. Do not enter real names or information.
+
+The demo stores data only in the current browser tab (`sessionStorage`). A second browser or tab gets its own copy. **Start fresh** resets the tab immediately; 30 minutes of inactivity or closing the tab also starts a fresh demo. No requests are sent to a server or shared with other visitors. Run the static checks with `node --test tests/demo.test.mjs`. To preview locally, run `python -m http.server 8000 --directory docs` and open `http://localhost:8000/`.
+
+The workflow in [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes `docs/` from `main`. In the repository's **Settings → Pages**, set **Build and deployment → Source** to **GitHub Actions** if the workflow has not already enabled Pages.
+
 ## Project documents
 
 | Document | Purpose |
