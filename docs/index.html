@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Try the Harbor Helpers volunteer coordination workflow with fictional demo data.">
+    <title>Harbor Helpers · Interactive demo</title>
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="mast">
+      <div class="wrap mast-inner">
+        <a class="brand" href="./">Harbor Helpers <span>DEMO</span></a>
+        <div class="header-actions">
+          <span id="role-label" class="role-label">Choose a view</span>
+          <button id="switch-role" class="text-button" type="button" hidden>Switch role</button>
+          <button id="reset-demo" class="text-button" type="button">Start fresh</button>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="wrap" tabindex="-1">
+      <div id="notice" role="status" aria-live="polite"></div>
+      <div id="app"></div>
+    </main>
+    <footer class="wrap footer">
+      <p>Portfolio demonstration · Fictional volunteers and shifts · Data stays in this browser tab and resets after 30 minutes of inactivity.</p>
+      <a href="https://github.com/dlg309/Group-Customer-Studio">View source code</a>
+    </footer>
+  </body>
+</html>
