@@ -12,7 +12,7 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 
 ## Public interactive demo
 
-The [GitHub Pages demo](https://dlg309.github.io/Group-Customer-Studio/) is a separate browser-only walkthrough in [`docs/`](docs/). It simulates the same three fixed shifts, pending requests, capacity checks, decisions and status history. The original Flask and SQLite application remains the tested local implementation.
+The browser-only walkthrough in [`docs/`](docs/) is prepared for [GitHub Pages](https://dlg309.github.io/Group-Customer-Studio/). The public link will work after Pages is enabled in the repository settings. It simulates the same three fixed shifts, pending requests, capacity checks, decisions and status history. The original Flask and SQLite application remains the tested local implementation.
 
 Choose **Customer view** to submit a fictional request, use **Switch role** to enter **Admin view** and decide it, then switch back to read the receipt. The two views are simulated roles; they are not password-protected accounts or a production authorization system. Do not enter real names or information.
 
