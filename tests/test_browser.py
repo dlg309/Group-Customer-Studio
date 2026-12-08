@@ -66,7 +66,7 @@ def test_review_queue_and_capacity_override(page, dashboard_url, width):
 def test_intake_receipt_and_stale_decision(page, dashboard_url):
     page.goto(dashboard_url.replace("/coordinator/", "/shifts/"))
     page.get_by_role("link", name="Request a shift").click()
-    page.get_by_label("Fictional volunteer label").fill("Osprey")
+    page.get_by_label("Volunteer Name").fill("Osprey")
     page.get_by_role("radio", name="Supply sorting").check()
     page.get_by_role("button", name="Submit request").click()
     receipt_url = page.url
