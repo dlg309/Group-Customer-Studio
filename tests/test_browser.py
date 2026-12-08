@@ -70,7 +70,7 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url):
     page.get_by_role("radio", name="Supply sorting").check()
     page.get_by_role("button", name="Submit request").click()
     receipt_url = page.url
-    expect(page.get_by_text("Pending review", exact=True)).to_be_visible()
+    expect(page.get_by_text("Pending review · Current", exact=True)).to_be_visible()
     page.get_by_role("link", name="Coordinator dashboard").click()
     supply = page.get_by_role("article", name="Supply sorting")
     expect(supply).to_contain_text("2 / 2 places open")
