@@ -1,0 +1,86 @@
+[1mdiff --cc tests/test_browser.py[m
+[1mindex 053bf8a,7ad4f56..0000000[m
+[1m--- a/tests/test_browser.py[m
+[1m+++ b/tests/test_browser.py[m
+[36m@@@ -62,13 -54,74 +63,79 @@@[m [mdef test_review_queue_and_capacity_over[m
+      assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")[m
+  [m
+  [m
+[32m++<<<<<<< HEAD[m
+[32m +@pytest.mark.parametrize("width", [320, 390, 767, 768, 1024, 1280])[m
+[32m +def test_intake_validation_reset_and_queue(page, dashboard_url, width):[m
+[32m +    page.set_viewport_size({"width": width, "height": 900})[m
+[32m++=======[m
+[32m+ def test_intake_receipt_and_stale_decision(page, dashboard_url):[m
+[32m+     page.goto(dashboard_url)[m
+[32m+     page.get_by_role("link", name="Request a shift").click()[m
+[32m+     page.get_by_label("Fictional volunteer label").fill("Osprey")[m
+[32m+     page.get_by_role("radio", name="Supply sorting").check()[m
+[32m+     page.get_by_role("button", name="Submit request").click()[m
+[32m+     receipt_url = page.url[m
+[32m+     expect(page.get_by_text("Pending review", exact=True)).to_be_visible()[m
+[32m+     page.get_by_role("link", name="Coordinator dashboard").click()[m
+[32m+     supply = page.get_by_role("article", name="Supply sorting")[m
+[32m+     expect(supply).to_contain_text("2 / 2 places open")[m
+[32m+     expect(supply).to_contain_text("1 pending review")[m
+[32m+     stale = page.context.new_page()[m
+[32m+     stale.goto(dashboard_url)[m
+[32m+     page.get_by_role("button", name="Confirm Osprey").click()[m
+[32m+     expect(page.get_by_role("status")).to_contain_text("confirmed")[m
+[32m+     expect(supply).to_contain_text("1 / 2 places open")[m
+[32m+     with stale.expect_response(lambda r: "/transition" in r.url) as refusal:[m
+[32m+         stale.get_by_role("button", name="Decline Osprey").click()[m
+[32m+     assert refusal.value.status == 409[m
+[32m+     expect(stale.get_by_role("alert")).to_contain_text("already confirmed")[m
+[32m+     page.get_by_role("link", name="Confirmed", exact=True).click()[m
+[32m+     row = page.get_by_role("listitem").filter(has_text="Osprey")[m
+[32m+     expect(row).to_contain_text("Decision final")[m
+[32m+     expect(row.locator("time")).to_be_visible()[m
+[32m+     page.goto(receipt_url)[m
+[32m+     expect(page.get_by_text("Confirmed", exact=True)).to_be_visible()[m
+[32m+ [m
+[32m+ [m
+[32m+ @pytest.mark.parametrize("width", [320, 1280])[m
+[32m+ def test_receipt_layout_and_keyboard_return(page, dashboard_url, store, width):[m
+[32m+     label = "W" * 40[m
+[32m+     request_id = store.submit(label, 3)[m
+[32m+     store.transition(request_id, "rejected")[m
+[32m+     page.set_viewport_size({"width": width, "height": 844})[m
+[32m+     page.goto(urljoin(dashboard_url, f"/shifts/requests/{request_id}"))[m
+[32m+ [m
+[32m+     expect(page.get_by_role("heading", name=f"Request #{request_id}")).to_be_visible()[m
+[32m+     expect(page.get_by_text(label, exact=True)).to_be_visible()[m
+[32m+     steps = page.get_by_role("region", name="Status progression")[m
+[32m+     expect(steps.locator('[aria-current="step"]')).to_contain_text("Declined · Current")[m
+[32m+     pending, decision = steps.get_by_role("listitem").all()[m
+[32m+     assert (decision.bounding_box()["y"] > pending.bounding_box()["y"]) == ([m
+[32m+         width == 320[m
+[32m+     )[m
+[32m+     history = page.get_by_role("region", name="Status history")[m
+[32m+     expect(history.locator("time")).to_have_count(2)[m
+[32m+     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")[m
+[32m+ [m
+[32m+     page.keyboard.press("Tab")[m
+[32m+     expect(page.get_by_role("link", name="Skip to content")).to_be_focused()[m
+[32m+     page.keyboard.press("Enter")[m
+[32m+     page.keyboard.press("Tab")[m
+[32m+     back = page.get_by_role("link", name="Back to request a shift")[m
+[32m+     expect(back).to_be_focused()[m
+[32m+     expect(back).to_have_css("outline-style", "solid")[m
+[32m+     page.keyboard.press("Enter")[m
+[32m+     expect(page.get_by_role("heading", name="Request a shift")).to_be_visible()[m
+[32m+ [m
+[32m+ [m
+[32m+ @pytest.mark.parametrize("width", [390, 1280])[m
+[32m+ def test_intake_keyboard_layout_and_error_recovery(page, dashboard_url, width):[m
+[32m+     page.set_viewport_size({"width": width, "height": 844})[m
+[32m++>>>>>>> 28545dfbc07bbd4efa8e0315e1c5dcf015d1e32c[m
+      page.goto(dashboard_url.replace("/coordinator/", "/shifts/"))[m
+      cards = page.locator(".shift-option")[m
+[31m -    expect(cards).to_have_count(3)[m
+      first, second = (cards.nth(i).bounding_box() for i in range(2))[m
+[31m -    if width == 390:[m
+[32m +    if width < 768:[m
+          assert second["x"] == first["x"] and second["y"] > first["y"][m
+      else:[m
+          assert second["x"] > first["x"] and second["y"] == first["y"][m
