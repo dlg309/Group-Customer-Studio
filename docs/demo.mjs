@@ -1,7 +1,7 @@
 export const SHIFTS = [
-  { id: 1, label: "Pantry packing", capacity: 2 },
-  { id: 2, label: "Garden crew", capacity: 2 },
-  { id: 3, label: "Supply sorting", capacity: 2 },
+  { id: 1, label: "Pantry packing", capacity: 2, dayOffset: 2, start: "09:00", end: "11:00", location: "Harbor pantry", requirements: "Food-safe handling" },
+  { id: 2, label: "Garden crew", capacity: 2, dayOffset: 2, start: "10:30", end: "12:30", location: "East pier garden", requirements: "Outdoor work" },
+  { id: 3, label: "Supply sorting", capacity: 2, dayOffset: 4, start: "13:00", end: "15:00", location: "Pier 4 warehouse", requirements: "Lift up to 25 lb" },
 ];
 export const SESSION_MS = 30 * 60 * 1000;
 export const LABELS = { pending: "Pending review", approved: "Confirmed", rejected: "Declined" };
@@ -9,8 +9,9 @@ export const LABELS = { pending: "Pending review", approved: "Confirmed", reject
 export function freshDemo(now) {
   const seeded = [["Finch", 1], ["Puffin", 1], ["Tern", 1], ["Heron", 2]];
   return {
-    version: 1,
+    version: 2,
     lastActive: now,
+    createdAt: now,
     nextId: 5,
     role: null,
     requests: seeded.map(([label, shiftId], index) => ({
@@ -25,7 +26,7 @@ export function freshDemo(now) {
 }
 
 export function resumeDemo(saved, now) {
-  if (!saved || saved.version !== 1 || !Array.isArray(saved.requests) ||
+  if (!saved || saved.version !== 2 || !Array.isArray(saved.requests) || !Number.isFinite(saved.createdAt) ||
       !Number.isFinite(saved.lastActive) || now < saved.lastActive ||
       now - saved.lastActive >= SESSION_MS) {
     return freshDemo(now);
@@ -37,6 +38,46 @@ export function openPlaces(demo, shiftId) {
   const shift = SHIFTS.find((item) => item.id === shiftId);
   if (!shift) throw new Error("Choose a shift from the list.");
   return shift.capacity - demo.requests.filter((item) => item.shiftId === shiftId && item.status === "approved").length;
+}
+
+export function shiftDate(demo, shiftId) {
+  const shift = SHIFTS.find((item) => item.id === shiftId);
+  if (!shift) throw new Error("Choose a shift from the list.");
+  const date = new Date(demo.createdAt);
+  date.setUTCDate(date.getUTCDate() + shift.dayOffset);
+  return date.toISOString().slice(0, 10);
+}
+
+export function scheduleConflict(demo, label, shiftId) {
+  const candidate = SHIFTS.find((item) => item.id === Number(shiftId));
+  if (!candidate) return null;
+  const candidateDate = shiftDate(demo, candidate.id);
+  const [candidateStart, candidateEnd] = [candidate.start, candidate.end].map((time) => Number(time.replace(":", "")));
+  const other = demo.requests.find((request) => {
+    if (request.label.trim().toLocaleLowerCase() !== label.trim().toLocaleLowerCase() || request.status === "rejected" || request.shiftId === candidate.id) return false;
+    const shift = SHIFTS.find((item) => item.id === request.shiftId);
+    if (shiftDate(demo, shift.id) !== candidateDate) return false;
+    const [start, end] = [shift.start, shift.end].map((time) => Number(time.replace(":", "")));
+    return candidateStart < end && start < candidateEnd;
+  });
+  return other ? SHIFTS.find((item) => item.id === other.shiftId) : null;
+}
+
+export function queueMetrics(demo) {
+  const decided = demo.requests.filter((item) => item.status === "approved" || item.status === "rejected");
+  const turnarounds = decided.map((item) => item.history.at(-1).at - item.history[0].at);
+  const shiftsNeedingHelp = SHIFTS.filter((shift) => {
+    const pending = demo.requests.filter((item) => item.shiftId === shift.id && item.status === "pending").length;
+    return pending > openPlaces(demo, shift.id);
+  }).length;
+  return {
+    open: SHIFTS.reduce((total, shift) => total + openPlaces(demo, shift.id), 0),
+    pending: demo.requests.filter((item) => item.status === "pending").length,
+    fillRate: Math.round((SHIFTS.reduce((total, shift) => total + shift.capacity - openPlaces(demo, shift.id), 0) / SHIFTS.reduce((total, shift) => total + shift.capacity, 0)) * 100),
+    needsHelp: shiftsNeedingHelp,
+    approvalRate: decided.length ? Math.round(decided.filter((item) => item.status === "approved").length / decided.length * 100) : null,
+    avgTurnaround: turnarounds.length ? Math.round(turnarounds.reduce((sum, value) => sum + value, 0) / turnarounds.length / 60000) : null,
+  };
 }
 
 export function submitRequest(demo, labelInput, shiftInput, now) {

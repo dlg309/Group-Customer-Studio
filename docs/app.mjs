@@ -1,4 +1,4 @@
-import { SHIFTS, LABELS, decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "./demo.mjs";
+import { SHIFTS, LABELS, decide, freshDemo, openPlaces, queueMetrics, resumeDemo, scheduleConflict, shiftDate, submitRequest } from "./demo.mjs";
 
 const KEY = "harbor-helpers-demo-v1";
 const app = document.querySelector("#app");
@@ -10,6 +10,7 @@ let demo;
 let screen = "home";
 let currentReceipt = null;
 let filter = "pending";
+let sort = "newest";
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -49,6 +50,11 @@ function shiftName(id) {
   return SHIFTS.find((shift) => shift.id === id)?.label || "Unknown shift";
 }
 
+function shiftDetails(shift) {
+  const date = new Date(`${shiftDate(demo, shift.id)}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return `${date} · ${shift.start}–${shift.end} · ${shift.location} · ${shift.requirements}`;
+}
+
 function statusBadge(status) {
   return `<span class="status ${status}">${LABELS[status]}</span>`;
 }
@@ -72,10 +78,12 @@ function capacityCards() {
   return `<div class="cards">${SHIFTS.map((shift) => {
     const available = openPlaces(demo, shift.id);
     const pending = demo.requests.filter((item) => item.shiftId === shift.id && item.status === "pending").length;
-    return `<article class="capacity-card"><h3>${shift.label}</h3>
+    const demand = pending > available;
+    return `<article class="capacity-card ${demand ? "high-demand" : ""}"><h3>${shift.label}</h3>
+      <p class="shift-meta">${escapeHTML(shiftDetails(shift))}</p>
       <p class="places"><strong>${available}</strong> / ${shift.capacity} places open</p>
       <progress value="${shift.capacity - available}" max="${shift.capacity}" aria-label="Places confirmed for ${shift.label}"></progress>
-      <small>${shift.capacity - available} confirmed · ${pending} pending</small></article>`;
+      <small>${shift.capacity - available} confirmed · ${pending} pending${demand ? ` · ${pending - available} over open capacity` : ""}</small></article>`;
   }).join("")}</div>`;
 }
 
@@ -87,10 +95,10 @@ function customer() {
       <h2 id="request-title">New request</h2><form id="request-form">
       <fieldset><legend>Choose a shift</legend><p class="hint">A pending request reserves no place. Full shifts can still receive requests.</p>
       <div class="shift-options">${SHIFTS.map((shift) => `<label class="shift-option"><input type="radio" name="shift" value="${shift.id}" required>
-        <span><strong>${shift.label}</strong><small>${openPlaces(demo, shift.id)} of ${shift.capacity} places open</small></span></label>`).join("")}</div></fieldset>
+        <span><strong>${shift.label}</strong><small>${escapeHTML(shiftDetails(shift))}</small><small>${openPlaces(demo, shift.id)} of ${shift.capacity} places open</small></span></label>`).join("")}</div></fieldset>
       <label class="field-label" for="volunteer">Fictional volunteer label</label>
       <input id="volunteer" name="label" maxlength="40" required autocomplete="off" placeholder="e.g. Sparrow">
-      <p class="hint">Use an invented label with 1–40 characters.</p><button type="submit">Submit request</button>
+      <p class="hint">Use an invented label with 1–40 characters.</p><p id="conflict-hint" class="warning-badge" hidden></p><button type="submit">Submit request</button>
       </form></section><section class="panel" aria-labelledby="mine-title"><h2 id="mine-title">Your requests</h2>
       ${own.length ? `<ul class="mine">${own.map((item) => `<li><div><strong>Request #${item.id}</strong><span>${escapeHTML(shiftName(item.shiftId))} · ${escapeHTML(item.label)}</span></div>
         ${statusBadge(item.status)}<button class="secondary small" data-action="receipt" data-id="${item.id}">View status</button></li>`).join("")}</ul>` : `<p class="empty">No requests yet. Submit one to see its receipt and status history here.</p>`}
@@ -100,16 +108,38 @@ function customer() {
 
 function admin() {
   const matches = demo.requests.filter((item) => filter === "all" || item.status === filter);
+  const byShiftDate = (a, b) => shiftDate(demo, a.shiftId).localeCompare(shiftDate(demo, b.shiftId)) || a.shiftId - b.shiftId || a.id - b.id;
+  matches.sort(sort === "shift" ? byShiftDate : sort === "demand" ? (a, b) => {
+    const pressure = (item) => demo.requests.filter((request) => request.shiftId === item.shiftId && request.status === "pending").length - openPlaces(demo, item.shiftId);
+    return pressure(b) - pressure(a) || byShiftDate(a, b);
+  } : (a, b) => b.id - a.id);
+  const metrics = queueMetrics(demo);
   return `<section class="page-heading"><div class="eyebrow">ADMIN VIEW</div><h1>Coordinator dashboard</h1>
     <p>Review requests and confirm places. Only confirmed requests count toward capacity.</p></section>
+    <section class="metric-strip" aria-label="Coordinator metrics">
+      <article><span>Total open spots</span><strong>${metrics.open}</strong></article><article><span>Pending queue</span><strong>${metrics.pending}</strong></article>
+      <article><span>Fill rate</span><strong>${metrics.fillRate}%</strong></article><article><span>Shifts needing help</span><strong>${metrics.needsHelp}</strong></article>
+      <article><span>Approval rate</span><strong>${metrics.approvalRate === null ? "—" : `${metrics.approvalRate}%`}</strong><small>${metrics.approvalRate === null ? "Waiting for decisions" : "Of decided requests"}</small></article>
+      <article><span>Avg. decision time</span><strong>${metrics.avgTurnaround === null ? "—" : `${metrics.avgTurnaround} min`}</strong><small>From request to decision</small></article>
+    </section>
     <section aria-labelledby="capacity-title"><h2 id="capacity-title">Shift capacity</h2>${capacityCards()}</section>
     <section class="queue panel" aria-labelledby="queue-title"><div class="section-head"><h2 id="queue-title">Request queue</h2>
       <p>${demo.requests.length} total requests</p></div><nav class="filters" aria-label="Filter requests by status">
       ${["pending", "approved", "rejected", "all"].map((key) => `<button class="filter" data-action="filter" data-filter="${key}" ${filter === key ? 'aria-current="true"' : ""}>${LABELS[key] || "All"}</button>`).join("")}</nav>
-      ${matches.length ? `<ul class="queue-list">${matches.map((item) => `<li><div class="queue-identity"><span class="rid">REQUEST #${item.id}</span><strong>${escapeHTML(item.label)}</strong><small>${escapeHTML(shiftName(item.shiftId))}</small></div>
-        ${statusBadge(item.status)}<div class="row-actions">${item.status === "pending" ? `<button class="small" data-action="decide" data-id="${item.id}" data-target="approved">Confirm</button>
-        <button class="secondary small" data-action="decide" data-id="${item.id}" data-target="rejected">Decline</button>` : `<span class="hint">Decision final</span>`}</div></li>`).join("")}</ul>` : `<p class="empty">No ${filter === "all" ? "" : (LABELS[filter] + " ")}requests in this view.</p>`}
+      <label class="sort-control">Sort by <select id="queue-sort"><option value="newest" ${sort === "newest" ? "selected" : ""}>Newest</option><option value="shift" ${sort === "shift" ? "selected" : ""}>Shift date</option><option value="demand" ${sort === "demand" ? "selected" : ""}>High-demand shifts</option></select></label>
+      ${matches.length ? `<ul class="queue-list">${matches.map((item) => {
+        const shift = SHIFTS.find((candidate) => candidate.id === item.shiftId);
+        const conflict = scheduleConflict(demo, item.label, item.shiftId);
+        const available = openPlaces(demo, item.shiftId);
+        const actions = item.status !== "pending"
+          ? `<span class="hint">Decision final</span>`
+          : `${available > 0 ? `<button class="small" data-action="decide" data-id="${item.id}" data-target="approved">Confirm</button>` : `<span class="capacity-warning">Full · confirm unavailable</span>`}<button class="secondary small" data-action="decide" data-id="${item.id}" data-target="rejected">Decline</button>`;
+        return `<li><div class="queue-identity"><span class="rid">REQUEST #${item.id}</span><strong>${escapeHTML(item.label)}</strong><small>${escapeHTML(shift.label)} · ${escapeHTML(shift.start)}–${escapeHTML(shift.end)} · ${available} open</small>
+          ${conflict ? `<span class="warning-badge">Schedule conflict with ${escapeHTML(conflict.label)}</span>` : ""}</div>
+        ${statusBadge(item.status)}<div class="row-actions">${actions}</div></li>`;
+      }).join("")}</ul>` : `<p class="empty">No ${filter === "all" ? "" : (LABELS[filter] + " ")}requests in this view.</p>`}
       <div class="callout">Try confirming Finch and Puffin, then Tern. The third confirmation will be refused when Pantry packing is full.</div>
+      <p class="illustrative">Illustrative demo estimate: a structured queue might save 12 minutes of manual follow-up per 4 requests. This is sample data, not a measured result.</p>
     </section>`;
 }
 
@@ -171,6 +201,28 @@ app.addEventListener("click", (event) => {
   } catch (error) { message(error.message, true); }
   save();
   render();
+});
+
+app.addEventListener("change", (event) => {
+  if (event.target.id === "queue-sort" && demo.role === "admin") {
+    sort = event.target.value;
+    render();
+  }
+  if (event.target.name === "shift" || event.target.id === "volunteer") updateConflictHint();
+});
+
+function updateConflictHint() {
+  const hint = document.querySelector("#conflict-hint");
+  const label = document.querySelector("#volunteer")?.value || "";
+  const shiftId = document.querySelector('input[name="shift"]:checked')?.value;
+  if (!hint) return;
+  const conflict = scheduleConflict(demo, label, shiftId);
+  hint.hidden = !conflict;
+  hint.textContent = conflict ? `Schedule overlap: ${conflict.label} is also ${conflict.start}–${conflict.end}. You can still submit, but review availability.` : "";
+}
+
+app.addEventListener("input", (event) => {
+  if (event.target.id === "volunteer") updateConflictHint();
 });
 
 app.addEventListener("submit", (event) => {
