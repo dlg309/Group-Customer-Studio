@@ -1,4 +1,5 @@
 from threading import Thread
+from urllib.parse import urljoin
 
 import pytest
 from playwright.sync_api import expect
@@ -62,11 +63,72 @@ def test_review_queue_and_capacity_override(page, dashboard_url, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def test_intake_receipt_and_stale_decision(page, dashboard_url):
+    page.goto(dashboard_url)
+    page.get_by_role("link", name="Request a shift").click()
+    page.get_by_label("Fictional volunteer label").fill("Osprey")
+    page.get_by_role("radio", name="Supply sorting").check()
+    page.get_by_role("button", name="Submit request").click()
+    receipt_url = page.url
+    expect(page.get_by_text("Pending review", exact=True)).to_be_visible()
+    page.get_by_role("link", name="Coordinator dashboard").click()
+    supply = page.get_by_role("article", name="Supply sorting")
+    expect(supply).to_contain_text("2 / 2 places open")
+    expect(supply).to_contain_text("1 pending review")
+    stale = page.context.new_page()
+    stale.goto(dashboard_url)
+    page.get_by_role("button", name="Confirm Osprey").click()
+    expect(page.get_by_role("status")).to_contain_text("confirmed")
+    expect(supply).to_contain_text("1 / 2 places open")
+    with stale.expect_response(lambda r: "/transition" in r.url) as refusal:
+        stale.get_by_role("button", name="Decline Osprey").click()
+    assert refusal.value.status == 409
+    expect(stale.get_by_role("alert")).to_contain_text("already confirmed")
+    page.get_by_role("link", name="Confirmed", exact=True).click()
+    row = page.get_by_role("listitem").filter(has_text="Osprey")
+    expect(row).to_contain_text("Decision final")
+    expect(row.locator("time")).to_be_visible()
+    page.goto(receipt_url)
+    expect(page.get_by_text("Confirmed", exact=True)).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_receipt_layout_and_keyboard_return(page, dashboard_url, store, width):
+    label = "W" * 40
+    request_id = store.submit(label, 3)
+    store.transition(request_id, "rejected")
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(urljoin(dashboard_url, f"/shifts/requests/{request_id}"))
+
+    expect(page.get_by_role("heading", name=f"Request #{request_id}")).to_be_visible()
+    expect(page.get_by_text(label, exact=True)).to_be_visible()
+    steps = page.get_by_role("region", name="Status progression")
+    expect(steps.locator('[aria-current="step"]')).to_contain_text("Declined · Current")
+    pending, decision = steps.get_by_role("listitem").all()
+    assert (decision.bounding_box()["y"] > pending.bounding_box()["y"]) == (
+        width == 320
+    )
+    history = page.get_by_role("region", name="Status history")
+    expect(history.locator("time")).to_have_count(2)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    back = page.get_by_role("link", name="Back to request a shift")
+    expect(back).to_be_focused()
+    expect(back).to_have_css("outline-style", "solid")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("heading", name="Request a shift")).to_be_visible()
+
+
 @pytest.mark.parametrize("width", [320, 390, 767, 768, 1024, 1280])
-def test_intake_validation_reset_and_queue(page, dashboard_url, width):
+def test_intake_keyboard_layout_and_error_recovery(page, dashboard_url, width):
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(dashboard_url.replace("/coordinator/", "/shifts/"))
     cards = page.locator(".shift-option")
+    expect(cards).to_have_count(3)
     first, second = (cards.nth(i).bounding_box() for i in range(2))
     if width < 768:
         assert second["x"] == first["x"] and second["y"] > first["y"]

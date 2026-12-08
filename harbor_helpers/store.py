@@ -60,12 +60,29 @@ class CoordinatorStore:
 
     def receipt(self, request_id):
         with closing(self.connect()) as db:
-            return db.execute(
-                """SELECT r.id, r.volunteer_label, r.status, s.label AS shift_label
-                   FROM volunteer_requests AS r JOIN shifts AS s ON s.id = r.shift_id
-                   WHERE r.id = ?""",
+            return self._receipt_row(db, request_id)
+
+    @staticmethod
+    def _receipt_row(db, request_id):
+        return db.execute(
+            """SELECT r.id, r.volunteer_label, r.status, s.label AS shift_label
+               FROM volunteer_requests AS r JOIN shifts AS s ON s.id = r.shift_id
+               WHERE r.id = ?""",
+            (request_id,),
+        ).fetchone()
+
+    def receipt_with_history(self, request_id):
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN")  # Read the status and its events from one snapshot.
+            record = self._receipt_row(db, request_id)
+            if record is None:
+                return None, []
+            history = db.execute(
+                """SELECT from_status, to_status, changed_at
+                   FROM request_status_history WHERE request_id = ? ORDER BY id""",
                 (request_id,),
-            ).fetchone()
+            ).fetchall()
+            return record, history
 
     def submit(self, volunteer_label, shift_id):
         label = volunteer_label.strip()
@@ -101,8 +118,10 @@ class CoordinatorStore:
         with closing(self.connect()) as db, db:
             # Serialize writers before reading status or counting occupied places.
             db.execute("BEGIN IMMEDIATE")
-            if target_status not in STATUS_LABELS:
-                raise DecisionError("Choose a valid request status.", 400)
+            if target_status not in ("approved", "rejected"):
+                raise DecisionError("Choose Confirm or Decline for this request.", 400)
+            if not 0 <= request_id <= 2**63 - 1:
+                raise DecisionError("This request could not be found.", 404)
             record = db.execute(
                 """SELECT r.status, r.shift_id, s.maximum_capacity
                    FROM volunteer_requests AS r JOIN shifts AS s ON s.id = r.shift_id

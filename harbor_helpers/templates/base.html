@@ -13,7 +13,7 @@
     <header class="mast"><div class="wrap mast-inner">
       <a class="brand" href="{{ url_for('volunteer.shifts') }}">Harbor Helpers<span class="brand-mark" aria-hidden="true">✳</span></a>
       <nav aria-label="Main navigation">
-        <a href="{{ url_for('volunteer.shifts') }}" {% if request.blueprint == 'volunteer' %}aria-current="page"{% endif %}>Request a shift</a>
+        <a href="{{ url_for('volunteer.shifts') }}" {% if request.endpoint == 'volunteer.shifts' %}aria-current="page"{% endif %}>Request a shift</a>
         <a href="{{ url_for('coordinator.dashboard') }}" {% if request.blueprint == 'coordinator' %}aria-current="page"{% endif %}>Coordinator dashboard</a>
       </nav>
       <span class="profile-pill"><span class="profile-icon" aria-hidden="true">HH</span>{{ 'Coordinator View' if request.blueprint == 'coordinator' else 'Volunteer View' }}</span>

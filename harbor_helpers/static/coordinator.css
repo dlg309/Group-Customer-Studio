@@ -625,3 +625,74 @@ button:disabled {
     transition: none !important;
   }
 }
+.receipt {
+  max-width: 44rem;
+  padding-bottom: 2rem;
+  overflow-wrap: anywhere;
+}
+.receipt .card + .card {
+  margin-top: 1rem;
+}
+.receipt p + p,
+.receipt .receipt-steps p {
+  margin-top: 0.5rem;
+}
+.receipt .status {
+  display: inline-block;
+}
+.receipt-details,
+.receipt-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.receipt-details {
+  margin: 1rem 0 0;
+}
+.receipt-details dt {
+  color: #49635d;
+  font-size: 0.9rem;
+}
+.receipt-details dd {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}
+.receipt-steps,
+.receipt-events {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.receipt-steps li {
+  padding: 0.75rem;
+  background: #f6f6ef;
+  border-inline-start: 0.25rem solid #c6d4c9;
+}
+.receipt-steps [aria-current="step"] {
+  background: #e2efe2;
+  border-inline-start-color: #387755;
+}
+.receipt-events li + li {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #dbe3d9;
+}
+.receipt-events time {
+  display: block;
+  margin-top: 0.25rem;
+  color: #49635d;
+}
+.receipt-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  color: #244c42;
+  font-weight: 600;
+}
+@media (max-width: 28rem) {
+  .receipt-details,
+  .receipt-steps {
+    grid-template-columns: 1fr;
+  }
+}

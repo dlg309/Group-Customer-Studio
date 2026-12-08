@@ -1,7 +1,7 @@
-name: Coordinator checks
+name: Harbor Helpers checks
 on: [push, pull_request]
 jobs:
-  coordinator:
+  project:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,5 +12,5 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: ruff check .
       - run: ruff format --check .
-      - run: npx --yes prettier@3.6.2 --check harbor_helpers/static/coordinator.css
+      - run: npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
       - run: python -m pytest -q
