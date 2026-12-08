@@ -1,8 +1,36 @@
 # Harbor Helpers
 
-FA26-IS218003 · Group Customer Studio · Member B coordinator dashboard
+NJIT FA26-IS218003 · Group Customer Studio · Shared team project
 
-A trusted local coordinator reviews fictional shift requests. Use **Request a shift** to submit a synthetic request and **Coordinator dashboard** to decide it. The dashboard opens to the pending queue and shows how many places each shift still has. The [shared customer notes](customer-kit/CUSTOMER-NOTES.md#coordinator-handoff-contract) record the status mapping and proposed team interfaces.
+Harbor Helpers helps a fictional volunteer organization collect shift requests, review available places and communicate coordinator decisions. The complete workflow uses Flask, SQLite and server-rendered HTML with synthetic volunteer labels.
+
+1. A volunteer submits a request and receives a **Pending review** receipt.
+2. A coordinator confirms or declines the request using the shared queue.
+3. The volunteer revisits the receipt to see the stored result and status history.
+
+Pending requests reserve no places. Only confirmed requests consume capacity. A failed decision leaves the request, capacity and history intact.
+
+## Project documents
+
+| Document | Purpose |
+| --- | --- |
+| [Shared specification](SPEC.md) | Problem, scope, stories, architecture, design alternatives and proposed responsibilities |
+| [Customer notes](customer-kit/CUSTOMER-NOTES.md) | The team's single simulated-customer agreement, contract and open decisions |
+| [Team responsibilities](#owners-and-cross-review) | Ownership, implementation evidence and review assignments |
+| [Verification](#reproduce-the-checks) | Setup-independent checks and actual results |
+| [Reviews 2–4](#review-2) | Shared progress summaries and submission evidence |
+| [Anabhayan's contribution record](MEMBER-A-HANDOFF.md) | Intake design, reported checks and dashboard cross-review |
+| [Member B walkthrough](MEMBER-B-WALKTHROUGH.md) | Approval transaction, race, pattern decision and receipt/history explanation |
+| [Jasdeep's contribution record](MEMBER-C-RECEIPT.md) | Receipt design, implementation and his reported Mac checks |
+| [Team demo](#live-demo-trace) | A complete intake → decision → receipt walkthrough |
+
+## Current project status
+
+**Implemented and checked locally.** Intake validation and pending receipts, the coordinator queue and capacity controls, atomic decisions and history writes, and Jasdeep's receipt progression/history all run together. The State-pattern comparison is complete.
+
+**Integration revision.** The integration branch combines current main at `476fdf4` (Anabhayan's intake and isolated scheduling prototype, Jasdeep's specification and receipt/history) with B's State comparison, coordinator boundary fix and group documents. The merged application passed all 73 tests locally. The finishing work is tracked in [PR #4](https://github.com/dlg309/Group-Customer-Studio/pull/4). Its integrated code passed [GitHub Actions](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540), including the complete suite and both stylesheets.
+
+**Still open.** Each person completes their own walkthrough, teammates confirm ownership, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. Anabhayan's [isolated scheduling prototype](prototypes/harbor-week.html) remains a separate design exploration. The tested Flask workflow uses the three fixed shifts.
 
 ## Run in the VS Code terminal
 
