@@ -63,13 +63,20 @@ def test_review_queue_and_capacity_override(page, dashboard_url, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-def test_intake_receipt_and_stale_decision(page, dashboard_url):
-    page.goto(dashboard_url.replace("/coordinator/", "/shifts/"))
+def test_intake_receipt_and_stale_decision(page, dashboard_url, store):
+    intake_url = dashboard_url.replace("/coordinator/", "/shifts/")
+    page.goto(intake_url)
     page.get_by_role("link", name="Request a shift").click()
     page.get_by_label("Volunteer Name").fill("Osprey")
     page.get_by_role("radio", name="Supply sorting").check()
     page.get_by_role("button", name="Submit request").click()
-    receipt_url = page.url
+    request_id = next(
+        row["id"]
+        for row in store.dashboard("all")[1]
+        if row["volunteer_label"] == "Osprey"
+    )
+    receipt_url = urljoin(intake_url, f"requests/{request_id}")
+    page.goto(receipt_url)
     expect(page.get_by_text("Pending review · Current", exact=True)).to_be_visible()
     page.get_by_role("link", name="Coordinator dashboard").click()
     supply = page.get_by_role("article", name="Supply sorting")
@@ -89,7 +96,7 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url):
     expect(row).to_contain_text("Decision final")
     expect(row.locator("time")).to_be_visible()
     page.goto(receipt_url)
-    expect(page.get_by_text("Confirmed", exact=True)).to_be_visible()
+    expect(page.get_by_text("Confirmed · Current", exact=True)).to_be_visible()
 
 
 @pytest.mark.parametrize("width", [320, 1280])
