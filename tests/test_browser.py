@@ -94,7 +94,7 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url, store):
     page.get_by_role("link", name="Confirmed (1)", exact=True).click()
     row = page.get_by_role("listitem").filter(has_text="Osprey")
     expect(row).to_contain_text("Move to Pending")
-    expect(row.locator("time")).to_be_visible()
+    expect(row.locator("time")).to_have_count(2)
     page.goto(receipt_url)
     expect(page.get_by_text("Confirmed · Current", exact=True)).to_be_visible()
 
