@@ -39,3 +39,13 @@ Real classmate feedback and the issue, fix and observed retest are pending. Memb
 ## Demo
 
 Start the app using the [README setup](README.md#run-in-the-vs-code-terminal). Submit a fictional label at `/shifts/`, save the receipt URL and show Pending review with its submission timestamp. Confirm it in `/coordinator/` and reopen the receipt to show the same request details and the added decision event. Submit a second request and decline it to show the other outcome. Stop and restart Flask, then revisit both URLs. Open `/shifts/requests/999999` to show the missing-request page and return link.
+
+## Planned enhancements — December 8, 2026
+
+[Issue #12](https://github.com/dlg309/Group-Customer-Studio/issues/12) follows up on my original request tracking work after team integration. The [shared specification](SPEC.md#7-member-c-receipt-enhancements--december-8-2026) records the alternatives, acceptance criteria, and regression plan. Implementation and teammate feedback are pending.
+
+- **Browser demo.** The receipt shows a status and history but leaves the next step implicit. I plan to add a responsive progression list with a visible and programmatic current step. The browser demo will keep its existing history, `sessionStorage`, role switching, and final decision rules.
+- **Flask receipt.** After Diego's reopening change, the receipt can display an earlier decision followed by Pending review, but the progression treats pending as new and calls a decision final. I plan to explain when a request is awaiting another decision, show whether a place is currently reserved, and display each reopening and later decision using the saved SQLite events and timestamps. The receipt will keep reading from the existing store.
+- **Flask intake.** A successful submission returns to Anabhayan's shift page with a numbered notice. I plan to add a keyboard-accessible **View request status** link to that notice using the ID just saved. Invalid submissions will keep their existing errors without a success link.
+
+The technical review found possible overlap with Diego's [PR #10](https://github.com/dlg309/Group-Customer-Studio/pull/10) in the static demo files and with Anabhayan's [PR #5](https://github.com/dlg309/Group-Customer-Studio/pull/5) and [PR #7](https://github.com/dlg309/Group-Customer-Studio/pull/7) in the shared specification. I plan to verify the browser and Flask flows at phone and desktop widths, use the receipt and link by keyboard, and check that reopened request history survives a Flask restart with the same test database.
