@@ -42,6 +42,7 @@ def test_weekly_calendar_lanes_keyboard_and_persistence(page, dashboard_url, wid
     expect(finch).to_be_visible()
     page.get_by_role("button", name="Confirm Finch", exact=True).click()
     page.get_by_role("button", name="Decline Puffin", exact=True).click()
+    expect(page.get_by_role("status")).to_contain_text("declined")
     page.reload()
     calendar.get_by_role("button", name="Next week").press("Enter")
     if width == 390:
