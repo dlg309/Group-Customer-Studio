@@ -63,20 +63,15 @@ def test_review_queue_and_capacity_override(page, dashboard_url, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-def test_intake_receipt_and_stale_decision(page, dashboard_url, store):
+def test_intake_receipt_and_stale_decision(page, dashboard_url):
     intake_url = dashboard_url.replace("/coordinator/", "/shifts/")
     page.goto(intake_url)
     page.get_by_role("link", name="Request a shift").click()
     page.get_by_label("Volunteer Name").fill("Osprey")
     page.get_by_role("radio", name="Supply sorting").check()
     page.get_by_role("button", name="Submit request").click()
-    request_id = next(
-        row["id"]
-        for row in store.dashboard("all")[1]
-        if row["volunteer_label"] == "Osprey"
-    )
-    receipt_url = urljoin(intake_url, f"requests/{request_id}")
-    page.goto(receipt_url)
+    page.get_by_role("link", name="View request status", exact=True).click()
+    receipt_url = page.url
     expect(page.get_by_text("Pending review · Current", exact=True)).to_be_visible()
     page.get_by_role("link", name="Coordinator dashboard").click()
     supply = page.get_by_role("article", name="Supply sorting")
@@ -85,7 +80,11 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url, store):
     stale = page.context.new_page()
     stale.goto(dashboard_url)
     page.get_by_role("button", name="Confirm Osprey").click()
-    expect(page.get_by_role("status")).to_contain_text("confirmed")
+    notice = page.get_by_role("status")
+    expect(notice).to_contain_text("confirmed")
+    expect(notice.get_by_role("link")).to_have_count(0)
+    notice.get_by_role("button", name="Dismiss confirmation").click()
+    expect(notice).to_have_count(0)
     expect(supply).to_contain_text("1 / 2 spots filled")
     with stale.expect_response(lambda r: "/transition" in r.url) as refusal:
         stale.get_by_role("button", name="Decline Osprey").click()
@@ -100,23 +99,71 @@ def test_intake_receipt_and_stale_decision(page, dashboard_url, store):
 
 
 @pytest.mark.parametrize("width", [320, 1280])
+def test_intake_status_link_keyboard_without_javascript(dashboard_url, browser, width):
+    intake_url = urljoin(dashboard_url, "/shifts/")
+    context = browser.new_context(
+        java_script_enabled=False, viewport={"width": width, "height": 844}
+    )
+    try:
+        page = context.new_page()
+        page.goto(intake_url)
+        page.get_by_role("radio", name="Supply sorting").check()
+        page.get_by_label("Volunteer Name").fill("Osprey")
+        page.get_by_role("button", name="Submit request", exact=True).click()
+
+        expect(page).to_have_url(intake_url)
+        notice = page.get_by_role("status")
+        expect(notice).to_contain_text("Request #5 submitted for Supply sorting")
+        link = notice.get_by_role("link", name="View request status", exact=True)
+        expect(link).to_have_attribute("href", "/shifts/requests/5")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.keyboard.press("Tab")
+        expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
+        page.keyboard.press("Enter")
+        page.keyboard.press("Tab")
+        expect(link).to_be_focused()
+        expect(link).to_have_css("outline-style", "solid")
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("heading", name="Request #5")).to_be_visible()
+        expect(page.get_by_text("Osprey", exact=True)).to_be_visible()
+        expect(page.get_by_text("Pending review · Current", exact=True)).to_be_visible()
+        page.goto(intake_url)
+        expect(link).to_have_count(0)
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
 def test_receipt_layout_and_keyboard_return(page, dashboard_url, store, width):
     label = "W" * 40
     request_id = store.submit(label, 3)
-    store.transition(request_id, "rejected")
+    store.transition(request_id, "approved")
+    store.transition(request_id, "pending")
     page.set_viewport_size({"width": width, "height": 844})
     page.goto(urljoin(dashboard_url, f"/shifts/requests/{request_id}"))
 
     expect(page.get_by_role("heading", name=f"Request #{request_id}")).to_be_visible()
     expect(page.get_by_text(label, exact=True)).to_be_visible()
     steps = page.get_by_role("region", name="Status progression")
-    expect(steps.locator('[aria-current="step"]')).to_contain_text("Declined · Current")
+    current = steps.locator('[aria-current="step"]')
+    expect(current).to_contain_text("Pending review · Current")
+    expect(current).to_contain_text("Request reopened.")
+    expect(
+        page.get_by_text("It is awaiting another decision.", exact=False)
+    ).to_be_visible()
     pending, decision = steps.get_by_role("listitem").all()
     assert (decision.bounding_box()["y"] > pending.bounding_box()["y"]) == (
         width == 320
     )
     history = page.get_by_role("region", name="Status history")
-    expect(history.locator("time")).to_have_count(2)
+    expect(history.locator("time")).to_have_count(3)
+    expect(history).to_contain_text("Request reopened · Confirmed → Pending review")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    store.transition(request_id, "rejected")
+    page.reload()
+    expect(current).to_contain_text("Declined · Current")
+    expect(history.locator("time")).to_have_count(4)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     page.keyboard.press("Tab")

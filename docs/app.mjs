@@ -145,19 +145,26 @@ function admin() {
 
 function receipt(id) {
   const item = demo.requests.find((row) => row.id === id && row.owner === "customer");
-  if (!item) return `<section class="panel"><h1>Request not found</h1><button data-action="back">Back to requests</button></section>`;
+  if (!item) return `<section class="panel"><h1 tabindex="-1">Request not found</h1><button data-action="back">Back to requests</button></section>`;
+  const pending = item.status === "pending";
   const explanation = {
     pending: "Your request is awaiting a coordinator decision. No place is reserved.",
     approved: "The coordinator confirmed your request. You have a place on this shift.",
     rejected: "The coordinator declined your request. No place was reserved; this request is closed.",
   }[item.status];
-  return `<section class="page-heading"><div class="eyebrow">CUSTOMER RECEIPT</div><h1>Request #${item.id}</h1>
+  return `<section class="page-heading"><div class="eyebrow">CUSTOMER RECEIPT</div><h1 tabindex="-1">Request #${item.id}</h1>
     <p>Follow the stored status of your fictional request.</p></section>
-    <div class="two-column"><section class="panel"><h2>Current status</h2>${statusBadge(item.status)}<p>${explanation}</p>
+    <div class="two-column receipt"><section class="panel"><h2>Current status</h2>${statusBadge(item.status)}<p>${explanation}</p>
       <dl class="details"><div><dt>Volunteer label</dt><dd>${escapeHTML(item.label)}</dd></div>
       <div><dt>Selected shift</dt><dd>${escapeHTML(shiftName(item.shiftId))}</dd></div></dl>
       <button class="secondary" data-action="back">Back to requests</button></section>
-      <section class="panel"><h2>Status history</h2><ol class="events">${item.history.map((event) => `<li><strong>${event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`}</strong>
+      <section class="panel" aria-labelledby="receipt-progress"><h2 id="receipt-progress">Status progression</h2>
+        <ol class="receipt-steps" role="list">
+          <li${pending ? ' aria-current="step"' : ""}>Pending review · ${pending ? "Current" : "Complete"}</li>
+          <li${pending ? "" : ' aria-current="step"'}>${pending ? "Decision · Next" : `${LABELS[item.status]} · Current`}</li>
+        </ol>${pending ? '<p class="hint">The coordinator can confirm or decline your request.</p>' : ""}
+      </section>
+      <section class="panel receipt-history"><h2>Status history</h2><ol class="events">${item.history.map((event) => `<li><strong>${event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`}</strong>
         <time datetime="${new Date(event.at).toISOString()}">${new Date(event.at).toLocaleString()}</time></li>`).join("")}</ol></section></div>`;
 }
 
@@ -201,6 +208,10 @@ app.addEventListener("click", (event) => {
   } catch (error) { message(error.message, true); }
   save();
   render();
+  if (action === "receipt" && screen === "receipt") app.querySelector("h1")?.focus();
+  if (action === "back" && screen === "dashboard") {
+    app.querySelector(`button[data-action="receipt"][data-id="${currentReceipt}"]`)?.focus();
+  }
 });
 
 app.addEventListener("change", (event) => {
@@ -238,6 +249,7 @@ app.addEventListener("submit", (event) => {
   } catch (error) { message(error.message, true); }
   save();
   render();
+  if (screen === "receipt") app.querySelector("h1")?.focus();
 });
 
 switchRole.addEventListener("click", () => {
