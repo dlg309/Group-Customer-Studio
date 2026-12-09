@@ -3,7 +3,7 @@
 **Course:** NJIT FA26-IS218003 · Group Customer Studio  
 **Customer:** Luis Rivera, fictional volunteer coordinator  
 **Repository:** [Group-Customer-Studio](https://github.com/dlg309/Group-Customer-Studio)  
-**Status:** Shared scope and technical plan. Local integration is checked. Ownership and customer agreements await team review (December 6, 2026).
+**Status:** Review 1 plan documented retrospectively. Ownership is agreed. Simulated customer agreement, Review 1 sign-off on the State-pattern experiment, and real peer evidence are pending.
 
 **Existing baseline:** [`1b74a48`](https://github.com/dlg309/Group-Customer-Studio/commit/1b74a48e8b6fc8b858590a03225c46ea96de1f7d)
 
@@ -40,7 +40,7 @@ Harbor Helpers needs a small system that distinguishes a volunteer's interest in
 
 ### Scope boundaries
 
-Use exactly three fixed synthetic shifts, each with two places. Existing fixture labels are Pantry packing, Garden crew and Supply sorting. The local workflow includes intake, coordinator decisions and a receipt with stored history. Scope excludes shift creation, calendars, notifications, email, real contact information, live opportunities, payments, cancellation, external integrations and complex accounts. Public access requires coordinator-only server-side permissions and a private queue. The current runtime is a trusted local demo.
+Use exactly three fixed synthetic shifts, each with two places. Existing fixture labels are Pantry packing, Garden crew and Supply sorting. Excluded scope includes shift creation, scheduling calendars, notifications, email, real contact information, live opportunities, payments, cancellation, external integrations, complex accounts, and advanced analytics. The receipt includes stored status history on its existing page. Public deployment would require server-side coordinator authorization and a private queue. The [weekly scheduling prototype](prototypes/harbor-week.html) is an isolated future proposal outside Review 1 scope. It has no Flask or SQLite integration.
 
 ### Proposed user flows and design comparison
 
@@ -70,10 +70,10 @@ These four stories follow the customer kit. Build/verify them in the order shown
 
 | ID / story | Expected success | Failure and boundary checks | Owner / reviewer | Dependency |
 | --- | --- | --- | --- | --- |
-| S1 — Request: intake user submits a known shift and valid fictional label. | Unique request ID, stored Pending review record and receipt; no place reserved. | Blank/whitespace-only, 41-character, unknown shift and active normalized duplicate submissions create no request or history. Labels of 1 and 40 characters succeed. A declined request may be submitted again. | A (intake), C (receipt display) / C reviews intake; B reviews receipt | Shared shift IDs, schema and submission contract |
-| S2 — Review: coordinator finds requests and available capacity. | Correct request, shift, status and confirmed count; reload and restart retain them. | Empty queue is understandable; pending requests do not consume capacity. | B / A | S1 and existing shared store |
-| S3 — Decide: coordinator confirms or declines a pending request. | Confirmation succeeds with capacity; decline succeeds even when full; decision and history saved together. | Third confirmation for a two-place shift fails; repeated terminal action, invalid target and missing request are rejected. Concurrent attempts for one remaining place cannot both succeed. | B (decision UI/routes and shared transaction rules) / A | S1–S2 and transaction contract |
-| S4 — Explain the result: user reads the receipt and coordinator sees the same state. | Pending, Confirmed and Declined meanings match the stored record; status and capacity persist across restart. | Unknown receipt ID returns not found; rejected actions leave status and counts unchanged. | C (receipt UI, history retrieval and durability checks) / B | S1–S3 |
+| S1 — Request: intake user submits a known shift and valid fictional label. | Unique request ID, stored Pending review record and receipt redirect. No place reserved. | Blank, whitespace-only, 41-character, unknown-shift, invalid-CSRF and active normalized duplicate submissions create no request or history. Labels of 1 and 40 characters succeed. A declined request may be submitted again. | Anabhayan / Jasdeep | Shared shift IDs, schema, submission contract and receipt route |
+| S2 — Review: coordinator finds requests and available capacity. | Correct request, shift, status and confirmed count. Reload and restart retain them. | Empty queue is understandable. Pending requests do not consume capacity. | Diego / Anabhayan | S1 and shared store reads |
+| S3 — Decide: coordinator confirms or declines a pending request. | Confirmation succeeds with capacity. Decline succeeds even when full. Decision and history save together. | Third confirmation for a two-place shift fails. Repeated terminal action, invalid target and missing request are rejected. Concurrent attempts for one remaining place cannot both succeed. | Diego / Anabhayan | S1–S2 and transaction contract |
+| S4 — Explain the result: user reads the receipt and coordinator sees the same state. | Pending, Confirmed and Declined agree with the stored record. History is ordered and status and capacity persist across restart. | Unknown receipt ID returns not found. Rejected actions leave state and history unchanged. | Jasdeep / Diego | S1–S3 and read-only request/history retrieval |
 
 ## 2. Technical design
 
@@ -85,6 +85,8 @@ These four stories follow the customer kit. Build/verify them in the order shown
 | Node.js + Express + SQLite | JavaScript across the stack is possible, but replacing the working Flask foundation adds development and integration effort without an identified customer need. |
 
 Both can run locally without paid hosting. Keep the existing Flask approach to reduce rework. Use Python 3.11 as documented, Git/GitHub for collaboration, pytest for automated Python tests, Playwright for browser tests, Ruff for linting/static code checks and formatting, Prettier for CSS formatting, and GitHub Actions for CI. Do not treat linting as a complete security assessment.
+
+**Costs and hosting.** The local demo uses free, open-source development tools and built-in SQLite. It requires no purchased server, API subscription, or database service. GitHub hosts source and runs CI under the repository’s existing account. No paid CI or hosting plan has been selected. Keep Flask on `127.0.0.1` with synthetic data. Public hosting would be a separate decision requiring authenticated coordinator-only routes, a private queue, HTTPS, managed secrets, and a durable database with a backup plan.
 
 ### Architecture and module responsibilities
 
@@ -109,6 +111,8 @@ flowchart LR
 | `tests/` | Route, store and browser behavior checks. |
 
 Single-responsibility separation keeps display changes from altering stored rules. The app factory accepts an injected store (`create_app(store=...)`), supporting testing and integration without requiring a second production database implementation. Keep existing interfaces stable and agree on shared-file edits before implementation.
+
+**SOLID application.** Single responsibility separates HTTP, presentation, and transactional storage. Dependency inversion is supported by injecting the store at the app boundary. Any replacement must preserve the same observable route and transaction behavior (substitutability). Keep consumers using the operations they need (interface segregation), and add read-only capabilities without changing existing callers where practical (open/closed). These are design constraints for changes, with no new abstraction or substitute store required for this scope.
 
 ### Data, state and interface contract
 
@@ -145,17 +149,17 @@ Preserve `GET/POST /shifts/` (`volunteer_label`, `shift_id`, `csrf`), `GET /shif
 - Approach B: try a small State-pattern alternative with explicit pending/terminal state handlers in an isolated test or experiment, without rewriting the production transaction or database.
 - Compare both using independent expected results: pending with space confirms; pending at capacity refuses and stays pending; pending can decline at capacity; terminal states reject further decisions; unsupported actions reject. For the retained production implementation, also check transaction/history atomicity.
 - Predicted result: both approaches enforce the same rules; the conditional approach may be simpler for only three states. This is a hypothesis, not a test result.
-- Proposed owner: B, with A reviewing the comparison. Record code tried, actual results, benefit/cost and keep/refactor/remove decision in the shared record. Do not count the existing conditional logic alone as a completed pattern experiment.
+- Diego owns the experiment and Anabhayan reviews it. Later integration includes the executed comparison and retains the simpler conditional implementation. Review 1 sign-off on the State-pattern experiment remains pending.
 
 ## 3. Development ownership and team process
 
-| Member | Proposed ownership and checks | Cross-review |
+| Member | Agreed ownership and checks | Cross-review |
 | --- | --- | --- |
-| A — Anabhayan | Redesign the volunteer intake page and selectable shift cards; display database-backed availability; improve existing submission, validation and error feedback; check mobile and keyboard accessibility; expand intake route and browser tests; document design decisions and actual contributions. | B's coordinator dashboard, approval UX and pattern comparison. |
+| A — Anabhayan Ahruran | Redesign the volunteer intake page and selectable shift cards; display database-backed availability; improve existing submission, validation and error feedback; check mobile and keyboard accessibility; expand intake route and browser tests; document design decisions and actual contributions. | B's coordinator dashboard, approval UX and pattern comparison. |
 | B — Diego G. | Coordinator dashboard, approval/decline and capacity enforcement, atomic history writes, shared transaction fixes, the State pattern experiment and integration checks. Current evidence is linked from the README. | C's receipt, history retrieval and durability changes. |
 | C — Jasdeep Nagra | Receipt/status detail, stored progression/history reads, missing-request handling, persistence and receipt accessibility/tests. The receipt and shared specification are implemented, with evidence in the README and C's contribution record. | A's intake and validation changes. |
 
-The team shares one application, schema and project record. Contribution credit follows the actual commits and reported checks. B supplied the initial shared foundation and provisional intake/store, and C added the receipt/history implementation and specification. Anabhayan implemented the intake redesign and reported checks at `5b2d99b`; it is integrated with B's decisions and C's receipt/history. The earlier brief assigns C broader rules/history writes, while this proposal assigns C the reads and B the decision transaction. Team confirmation remains pending. Current implementation and review status lives in the [shared record](README.md#owners-and-cross-review).
+The team shares one application, schema and project record. Contribution credit follows the actual commits and reported checks. B supplied the initial shared foundation and provisional intake/store, and C added the receipt/history implementation and specification. Anabhayan implemented the intake redesign and reported checks at `5b2d99b`; it is integrated with B's decisions and C's receipt/history. The earlier brief assigns C broader rules/history writes, while agreed ownership assigns Jasdeep the receipt and history reads and Diego the shared infrastructure and decision transaction. Approval for new shared interfaces remains pending. Current implementation and review status lives in the [shared record](README.md#owners-and-cross-review).
 
 All members contribute research/design reasoning, functional code, tests, review of another member's work, integration and documentation. Use one shared repository and individual feature branches from the common baseline. Compare proposed design alternatives before implementing, compare actual diffs/tests before merging, and select the integrated version together. No requirement to duplicate an entire working application three times.
 
@@ -172,7 +176,11 @@ Use GitHub issues for actual observations, with task, expected/observed behavior
 
 **Privacy and accessibility:** Only invented labels; no personal contact data or credentials in Git. Preserve CSRF checks, server-side validation and parameterized queries. Keep the demo bound to loopback. Check semantic labels, visible focus, error announcements, keyboard operation, readable contrast and responsive layout. Use current database values rather than hardcoded availability; pending requests do not reduce open places.
 
-**Individual test ownership (proposed):** A covers intake, availability, valid/invalid/duplicate submissions and mobile/keyboard selection; B covers decisions, capacity, transaction invariants and the pattern comparison; C covers pending/confirmed/declined receipts, actual ordered history, nonexistent request IDs, matching queue/receipt state, restart persistence and mobile/keyboard receipt use. All members retain the existing regression suite and coordinate any shared test changes.
+**Keyboard and mobile acceptance.** At 390 px and 1280 px, Tab to the radio group, choose a shift with arrow keys, enter a fictional label, and submit without a pointer. Focus must stay visible, errors must identify their controls, and the layout must have no horizontal overflow. Verify receipt navigation and coordinator actions by keyboard. Screen-reader confirmation of error announcements is pending.
+
+**Proposed measurable usability goal.** An uncoached classmate can find an open shift, submit a fictional label, and say that the pending receipt reserves no place, all within 90 seconds without assistance. Measure from opening intake through the explanation. Record actual time, prompts and errors on the first attempt and the same measures when the reviewer retests. No result has been recorded.
+
+**Test owners.** Anabhayan covers intake, availability and keyboard/mobile selection. Diego covers decisions, transaction invariants and the pattern comparison. Jasdeep covers receipt states, ordered history, missing IDs, restart persistence and receipt keyboard/mobile checks.
 
 ### Local checks and CI
 
@@ -183,6 +191,16 @@ Current integration evidence includes intake, coordinator and receipt checks, th
 ## 5. Reviews and handoff
 
 Keep actual results in the existing README sections below, updating the shared links rather than writing duplicate reports.
+
+### Real peer feedback and issue disposition
+
+| Evidence | Status |
+| --- | --- |
+| Uncoached Review 1 peer walkthrough and observed issue | Pending. No qualifying issue found in the [repository issue tracker](https://github.com/dlg309/Group-Customer-Studio/issues). |
+| Owner response and accepted change | Pending. Record the peer’s observation, owner’s decision and rationale, then link any accepted change’s PR or commit. |
+| Reviewer retest | Pending. Ask the same reviewer to repeat the task and record elapsed time, assistance, and whether the expected result was reached. |
+
+[Plan PR #1](https://github.com/dlg309/Group-Customer-Studio/pull/1), [receipt PR #2](https://github.com/dlg309/Group-Customer-Studio/pull/2), and [intake PR #3](https://github.com/dlg309/Group-Customer-Studio/pull/3) track repository changes. Anabhayan’s [dashboard cross-review](MEMBER-A-HANDOFF.md#coordinator-dashboard-cross-review) records technical findings. Neither merge history nor that technical review supplies the outstanding classmate observation or retest.
 
 | Checkpoint | Required evidence / next action |
 | --- | --- |
@@ -206,15 +224,17 @@ Each member's article links the actual app/run instructions, code, individual co
 | Item | Status |
 | --- | --- |
 | Scenario, initial local Flask/SQLite app and three synthetic shifts | Selected in planning / implemented in B's baseline |
-| Shared scope and stories, technical interface, owners and reviewers | Proposed; team and customer confirmation pending |
+| Owners and reviewers | Agreed and listed above |
+| Shared scope, stories and new interfaces | Proposed; simulated customer agreement and interface approval pending |
+| Weekly scheduling calendar | Isolated future prototype; production integration outside original scope |
 | Intake and receipt design improvements | A's intake, B's coordinator and C's receipt integrated; 73 local tests passed |
-| Actual State-pattern comparison | Implemented and checked locally; [results](README.md#state-pattern-comparison) |
+| State-pattern experiment | Review 1 sign-off pending; later integration comparison [implemented and checked](README.md#state-pattern-comparison) |
 | Simulated discovery, change decision and final acceptance | Pending unless recorded with evidence in customer notes |
 | Real plan/application feedback, issues, fixes and retests | Pending |
 | Final integrated revision, CI and individual contribution evidence | A+B+C integrated and checked locally; finishing CI, team agreement and remaining personal walkthroughs tracked in README |
 
-**Changed:** Consolidated the shared planning document into a reviewable specification; aligned the proposal with the customer kit and existing repository instead of replacing the working baseline. December 6 revision proposes Jasdeep as Member C, assigns the receipt and history interface to C, and assigns the pattern experiment and complicated shared transaction fixes to B.
+**Changed:** Consolidated the shared planning document into a reviewable specification; aligned the proposal with the customer kit and existing repository instead of replacing the working baseline. The agreed owners are Anabhayan for intake, Diego for the dashboard and shared infrastructure, and Jasdeep for receipt and history.
 
 **Checked:** Compared the written plan against the scenario requirements, current routes, store interfaces, existing README and configured CI. No new application tests or peer sessions were performed as part of this documentation draft.
 
-**Next:** Confirm the team contract and owners, review the checked integrated revision, and record the human review and simulated-customer evidence in the shared README and customer notes.
+**Next:** Confirm the pending interfaces and simulated scope, review the checked integrated revision, and record the human review and simulated-customer evidence in the shared README and customer notes.
