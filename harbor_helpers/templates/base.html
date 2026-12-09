@@ -6,9 +6,10 @@
     <title>{% block title %}{% endblock %} · Harbor Helpers</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='coordinator.css') }}">
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ url_for('calendar_asset', name='workspace.css') }}">
     {% block styles %}{% endblock %}
   </head>
-  <body>
+  <body class="flask-workspace">
     <a class="skip" href="#main">Skip to content</a>
     <header class="mast"><div class="wrap mast-inner">
       <a class="brand" href="{{ url_for('volunteer.shifts') }}">Harbor Helpers<span class="brand-mark" aria-hidden="true">✳</span></a>

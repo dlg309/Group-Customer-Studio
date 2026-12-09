@@ -2,7 +2,7 @@ import { SHIFTS, LABELS, decide, freshDemo, openPlaces, queueMetrics, resumeDemo
 
 import { addVolunteer, authenticate, demoAccount, DEMO_ACCOUNTS, ownRequests, volunteerRegistration } from "./accounts.mjs";
 import { decideWithProposal, requestChange, staffingSettings, submitBatch } from "./negotiation.mjs";
-import { getStaffing, proposalForm, readPreferences, requestControls, staffingUI, volunteerPlanner } from "./planning-ui.mjs";
+import { getStaffing, proposalForm, readPreferences, recommendationRows, requestControls, selectionSummary, staffingUI, volunteerPlanner } from "./planning-ui.mjs";
 import { mountCalendar } from "./calendar.mjs";
 
 const KEY = "harbor-helpers-demo-v3";
@@ -91,7 +91,7 @@ function home() {
   return `<section class="page-heading"><h1>Volunteer scheduling</h1>
     <p>Request a time slot or review the weekly coordinator calendar.</p>
     <p class="callout">Simulated sign-in. Use fictional information and passwords. Demo accounts and requests are stored in this browser.</p></section>
-    <div class="two-column"><section class="panel">
+    <div class="two-column login-layout"><section class="panel">
       <h2>Sign in</h2>
       <form id="login-form" class="account-form">
         <label for="login-email">Email</label><input id="login-email" name="email" type="email" required autocomplete="username" maxlength="100">
@@ -120,9 +120,12 @@ function home() {
 }
 
 function volunteerNav(active) {
-  return `<nav class="volunteer-nav" aria-label="Volunteer navigation">
-    <button type="button" class="secondary small" data-action="schedule" ${active === "schedule" ? 'aria-current="page"' : ""}>Request a shift</button>
+  const count = ownRequests(demo, demo.accountEmail).filter((item) => item.proposal).length;
+  return `<nav class="workspace-nav" aria-label="Volunteer navigation">
+    <button type="button" class="secondary small" data-action="schedule" ${active === "schedule" ? 'aria-current="page"' : ""}>Find Shifts</button>
+    <button type="button" data-action="personal" ${active === "personal" ? 'aria-current="page"' : ""}>My Schedule</button>
     <button type="button" class="secondary small" data-action="mine" ${active === "mine" ? 'aria-current="page"' : ""}>My Requests</button>
+    <button type="button" data-action="notifications" ${active === "notifications" ? 'aria-current="page"' : ""}>Notifications${count ? ` (${count})` : ""}</button>
   </nav>`;
 }
 
@@ -159,6 +162,29 @@ function myRequests() {
     </article>`).join("")}</div>` : `<p class="empty">You have no requests yet.</p>`}`;
 }
 
+function notifications() {
+  const own = ownRequests(demo, demo.accountEmail);
+  const updates = own.filter((item) => item.proposal || item.history.length > 1).sort((a, b) => b.history.at(-1).at - a.history.at(-1).at);
+  return `${volunteerNav("notifications")}<header class="page-heading"><h1>Notifications</h1></header>
+    ${updates.length ? `<div class="request-records">${updates.map((item) => `<article class="panel">
+      <h2>Request #${item.id} · ${shiftName(item.shiftId)}</h2>
+      ${item.proposal ? `<p>Schedule change awaiting your response.</p>${requestControls(demo, item)}`
+        : `<p>${item.history.at(-1).label || LABELS[item.status]} · ${timeMarkup(item.history.at(-1).at)}</p>`}
+      <button data-action="receipt" data-id="${item.id}" class="secondary small">View receipt for request #${item.id}</button>
+    </article>`).join("")}</div>` : '<p class="empty">You have no request updates yet.</p>'}`;
+}
+
+function calendarEntries(requests, plans = {}) {
+  return requests.map((item) => {
+    const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
+    const recommended = plans[item.shiftId]?.shortlist.includes(item.id);
+    return { id: item.id, name: item.label, shift: shift.label, status: item.status,
+      label: LABELS[item.status], recommended,
+      detail: recommended ? "Recommended to meet required coverage." : "",
+      date: shiftDate(demo, shift.id), start: shift.start, end: shift.end };
+  });
+}
+
 function capacityCards() {
   return `<div class="cards">${SHIFTS.map((shift) => {
     const capacity = demo.staffing?.[shift.id]?.capacity ?? shift.capacity;
@@ -180,7 +206,7 @@ function customer() {
     <p>Choose where you’d like to help. A coordinator will review your request.</p></section>
     ${volunteerPlanner(demo, escapeHTML)}
     <section class="panel volunteer-intake-panel" aria-labelledby="request-title">
-      <h2 id="request-title">New request</h2><form id="request-form">
+      <h2 id="request-title">Request one shift</h2><form id="request-form" class="account-form">
       <label class="field-label" for="shift-date">Volunteer date</label>
       <select id="shift-date" name="date">${dates.map((date) => `<option value="${date}">${displayDate(date)}</option>`).join("")}</select>
       <fieldset><legend>Choose a time slot</legend><p class="hint">Eastern time. A pending request reserves no place. Full shifts can still receive requests.</p>
@@ -201,18 +227,18 @@ function admin() {
     return pressure(b) - pressure(a) || byShiftDate(a, b);
   } : (a, b) => b.id - a.id);
   const metrics = queueMetrics(demo);
-  return `<section class="page-heading"><div class="eyebrow">COORDINATOR VIEW</div><h1>Coordinator dashboard</h1>
-    <p>Review requests and confirm places. Only confirmed requests count toward capacity.</p></section>
-    <section id="weekly-calendar" class="week-calendar"></section>
-    ${staffingUI(slots, plans)}
+  return `<nav class="workspace-nav" aria-label="Coordinator workspace">
+      <a href="#overview">Overview</a><a href="#weekly-calendar">Schedule</a><a href="#requests">Requests</a>
+      <a href="#volunteers" data-expand>Volunteers</a><a href="#reports" data-expand>Reports</a><a href="#settings" data-expand>Settings</a>
+    </nav>
+    <header id="overview" class="page-heading workspace-heading"><div><div class="eyebrow">COORDINATOR VIEW</div><h1>Coordinator dashboard</h1></div>
+      <a class="workspace-button secondary" href="#requests" data-pending>Pending requests · ${metrics.pending}</a></header>
     <section class="metric-strip" aria-label="Coordinator metrics">
       <article><span>Total open spots</span><strong>${metrics.open}</strong></article><article><span>Pending queue</span><strong>${metrics.pending}</strong></article>
-      <article><span>Fill rate</span><strong>${metrics.fillRate}%</strong></article><article><span>Shifts needing help</span><strong>${metrics.needsHelp}</strong></article>
-      <article><span>Approval rate</span><strong>${metrics.approvalRate === null ? "—" : `${metrics.approvalRate}%`}</strong><small>${metrics.approvalRate === null ? "Waiting for decisions" : "Of decided requests"}</small></article>
-      <article><span>Avg. decision time</span><strong>${metrics.avgTurnaround === null ? "—" : `${metrics.avgTurnaround} min`}</strong><small>From request to decision</small></article>
+      <article><span>Fill rate</span><strong>${metrics.fillRate}%</strong></article><article><span>Shifts below coverage</span><strong>${slots.filter((slot) => slot.shortage > 0).length}</strong></article>
     </section>
-    <section aria-labelledby="capacity-title"><h2 id="capacity-title">Shift capacity</h2>${capacityCards()}</section>
-    <section class="queue panel" aria-labelledby="queue-title"><div class="section-head"><h2 id="queue-title" tabindex="-1">Request queue</h2>
+    <section id="weekly-calendar" class="week-calendar"></section>
+    <section id="requests" class="queue panel" aria-labelledby="queue-title"><div class="section-head"><h2 id="queue-title" tabindex="-1">Request queue</h2>
       <p>${demo.requests.length} total requests</p></div><nav class="filters" aria-label="Filter requests by status">
       ${["pending", "approved", "rejected", "all"].map((key) => `<button class="filter" data-action="filter" data-filter="${key}" ${filter === key ? 'aria-current="true"' : ""}>${LABELS[key] || "All"}</button>`).join("")}</nav>
       <label class="sort-control">Sort by <select id="queue-sort"><option value="newest" ${sort === "newest" ? "selected" : ""}>Newest</option><option value="shift" ${sort === "shift" ? "selected" : ""}>Shift date</option><option value="demand" ${sort === "demand" ? "selected" : ""}>High-demand shifts</option></select></label>
@@ -229,9 +255,18 @@ function admin() {
           ${plans[shift.id].overlaps.includes(item.id) ? '<span class="warning-badge">Overlaps another active request</span>' : ""}</div>
         ${item.withdrawn ? '<span class="status rejected">Withdrawn</span>' : statusBadge(item.status)}<div class="row-actions">${actions}${item.status === "pending" ? proposalForm(demo, item) : ""}</div></li>`;
       }).join("")}</ul>` : `<p class="empty">No ${filter === "all" ? "" : (LABELS[filter] + " ")}requests in this view.</p>`}
-      <div class="callout">Try confirming Finch and Puffin, then Tern. The third confirmation will be refused when Pantry packing is full.</div>
-      <p class="illustrative">Illustrative demo estimate: a structured queue might save 12 minutes of manual follow-up per 4 requests. This is sample data, not a measured result.</p>
-    </section>`;
+    </section>
+    <details id="volunteers" class="panel workspace-settings staffing-settings"><summary>Volunteers</summary>
+      <ul>${[...new Set(demo.requests.map((item) => item.label))].sort().map((label) => {
+        const requests = demo.requests.filter((item) => item.label === label);
+        return `<li>${escapeHTML(label)} · ${requests.filter((item) => item.status === "pending").length} pending · ${requests.filter((item) => item.status === "approved").length} confirmed</li>`;
+      }).join("")}</ul>
+    </details>
+    <details id="reports" class="panel workspace-settings staffing-settings" open><summary>Reports and capacity</summary>
+      <p>Approval rate ${metrics.approvalRate === null ? "—" : metrics.approvalRate + "%"} · Average decision time ${metrics.avgTurnaround === null ? "—" : metrics.avgTurnaround + " min"}</p>
+      ${capacityCards()}
+    </details>
+    ${staffingUI(slots, plans)}`;
 }
 
 function receipt(id) {
@@ -257,20 +292,25 @@ function render() {
   if (!demo.role) app.innerHTML = home();
   else if (demo.role === "admin") {
     const previousCalendar = calendarView?.();
+    const disclosures = [...app.querySelectorAll("details[id]")].map((detail) => [detail.id, detail.open]);
     app.innerHTML = admin();
+    for (const [id, open] of disclosures) document.getElementById(id).open = open;
     const [, plans] = getStaffing(demo);
-    const entries = demo.requests.map((item) => {
-      const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
-      return { id: item.id, name: item.label, shift: shift.label, status: item.status, label: LABELS[item.status] + (plans[item.shiftId].shortlist.includes(item.id) ? " · Recommended" : ""),
-        date: shiftDate(demo, shift.id), start: shift.start, end: shift.end };
-    });
-    calendarView = mountCalendar(document.querySelector("#weekly-calendar"), entries, shiftDate(demo, SHIFTS[0].id), previousCalendar);
+    calendarView = mountCalendar(document.querySelector("#weekly-calendar"), calendarEntries(demo.requests, plans),
+      shiftDate(demo, SHIFTS[0].id), { ...previousCalendar, inspect: true });
   }
   else if (screen === "receipt") app.innerHTML = receipt(currentReceipt);
   else if (screen === "mine") app.innerHTML = myRequests();
+  else if (screen === "notifications") app.innerHTML = notifications();
+  else if (screen === "personal") {
+    app.innerHTML = `${volunteerNav("personal")}<header class="page-heading"><h1>My Schedule</h1><p>Pending and confirmed shifts in Eastern time.</p></header><section id="personal-calendar" class="week-calendar"></section>`;
+    const entries = calendarEntries(ownRequests(demo, demo.accountEmail));
+    mountCalendar(document.querySelector("#personal-calendar"), entries, entries.find((item) => item.status !== "rejected")?.date ?? shiftDate(demo, SHIFTS[0].id), { inspect: true });
+  }
   else {
     app.innerHTML = customer();
     showDateSlots();
+    selectionSummary(document.querySelector("#batch-form"), demo);
   }
   app.querySelector("h1")?.setAttribute("tabindex", "-1");
 }
@@ -281,6 +321,12 @@ sessionStorage.removeItem(LEGACY_KEY);
 render();
 
 app.addEventListener("click", async (event) => {
+  if (event.target.closest("[data-pending]") && filter !== "pending") {
+    filter = "pending";
+    render();
+  }
+  const expandable = event.target.closest("a[data-expand]");
+  if (expandable) document.querySelector(expandable.getAttribute("href")).open = true;
   const button = event.target.closest("button[data-action]");
   if (!button) return;
   const action = button.dataset.action;
@@ -310,8 +356,8 @@ app.addEventListener("click", async (event) => {
       currentReceipt = Number(button.dataset.id);
       screen = "receipt";
       message("");
-    } else if (["back", "mine", "schedule"].includes(action) && demo.role === "customer") {
-      screen = action === "schedule" ? "dashboard" : "mine";
+    } else if (["back", "mine", "schedule", "personal", "notifications"].includes(action) && demo.role === "customer") {
+      screen = action === "schedule" ? "dashboard" : action === "back" ? "mine" : action;
       message("");
     }
   } catch (error) {
@@ -319,7 +365,7 @@ app.addEventListener("click", async (event) => {
     if (action !== "decide" && action !== "request-change") return;
   }
   render();
-  if (["back", "mine", "schedule", "receipt"].includes(action)) app.querySelector("h1")?.focus();
+  if (["back", "mine", "schedule", "receipt", "personal", "notifications"].includes(action)) app.querySelector("h1")?.focus();
   if (action === "filter") app.querySelector('.filters [aria-current="true"]')?.focus();
   if (action === "decide") app.querySelector("#queue-title")?.focus({ preventScroll: true });
 });
@@ -358,6 +404,13 @@ function updateConflictHint() {
 
 app.addEventListener("input", (event) => {
   if (event.target.id === "volunteer") updateConflictHint();
+  if (event.target.form?.id === "preferences-form") {
+    let preference;
+    try { preference = readPreferences(new FormData(event.target.form)); } catch { preference = null; }
+    document.querySelector("[data-recommendation-rows]").innerHTML = recommendationRows(demo, preference);
+    selectionSummary(document.querySelector("#batch-form"), demo);
+  }
+  if (event.target.form?.id === "batch-form" && event.target.name === "shift") selectionSummary(event.target.form, demo);
 });
 
 app.addEventListener("submit", async (event) => {
@@ -391,7 +444,10 @@ app.addEventListener("submit", async (event) => {
       return;
     }
     if (formId === "batch-form") {
-      await changeDemo((latest) => submitBatch(latest, form.get("label"), form.getAll("shift").map(Number), Date.now()));
+      const preference = readPreferences(new FormData(document.querySelector("#preferences-form")));
+      await changeDemo((latest) => submitBatch({
+        ...latest, preferences: { ...latest.preferences, [latest.accountEmail]: preference },
+      }, form.get("label"), form.getAll("shift").map(Number), Date.now()));
       screen = "mine";
       message("Selected requests submitted for review.");
       render();

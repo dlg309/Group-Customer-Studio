@@ -1,9 +1,14 @@
+import { overlaps, slotFacts } from "./planning.mjs";
 import { decide, openPlaces, SHIFTS, submitRequest } from "./demo.mjs";
 
 export function submitBatch(demo, label, ids, now) {
   if (!ids.length || new Set(ids).size !== ids.length) throw new Error("Select at least one shift.");
   if (demo.requests.some((row) => row.owner === demo.accountEmail && row.status !== "rejected" && ids.includes(row.shiftId))) {
     throw new Error("One of those shifts already has an active request on this account.");
+  }
+  const slots = slotFacts(demo).filter((slot) => ids.includes(slot.id));
+  if (slots.some((slot, index) => slots.slice(index + 1).some((other) => overlaps(slot, other)))) {
+    throw new Error("Selected shifts overlap. Choose separate time slots.");
   }
   return ids.reduce((current, id) => submitRequest(current, label, id, now), demo);
 }
