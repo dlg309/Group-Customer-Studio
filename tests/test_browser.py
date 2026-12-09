@@ -19,6 +19,39 @@ def dashboard_url(app):
         server.server_close()
 
 
+@pytest.mark.parametrize("width", [390, 1280])
+def test_weekly_calendar_lanes_keyboard_and_persistence(page, dashboard_url, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(dashboard_url)
+    calendar = page.get_by_role("region", name="Weekly schedule")
+    calendar.get_by_role("button", name="Next week").press("Enter")
+    if width == 390:
+        calendar.get_by_label("Show day").select_option("1")
+    finch = calendar.get_by_role("button").filter(has_text="Finch")
+    puffin = calendar.get_by_role("button").filter(has_text="Puffin")
+    first, second = finch.bounding_box(), puffin.bounding_box()
+    assert first["y"] == second["y"]
+    assert first["x"] + first["width"] <= second["x"]
+    assert finch.get_attribute("data-color") != puffin.get_attribute("data-color")
+    finch.focus()
+    page.keyboard.press("Enter")
+    expect(calendar.locator(".week-details")).to_contain_text("Pending review")
+    calendar.get_by_role("button", name="Next week").press("Enter")
+    expect(calendar.get_by_text("No active requests this week.")).to_be_visible()
+    calendar.get_by_role("button", name="Previous week").press("Enter")
+    expect(finch).to_be_visible()
+    page.get_by_role("button", name="Confirm Finch", exact=True).click()
+    page.get_by_role("button", name="Decline Puffin", exact=True).click()
+    expect(page.get_by_role("status")).to_contain_text("declined")
+    page.reload()
+    calendar.get_by_role("button", name="Next week").press("Enter")
+    if width == 390:
+        calendar.get_by_label("Show day").select_option("1")
+    expect(finch).to_contain_text("Confirmed")
+    expect(puffin).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 @pytest.mark.parametrize("width", [390, 768, 1024, 1280])
 def test_review_queue_and_capacity_override(page, dashboard_url, width):
     page.set_viewport_size({"width": width, "height": 844})

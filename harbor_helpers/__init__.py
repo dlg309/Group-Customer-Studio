@@ -3,11 +3,12 @@ import secrets
 from pathlib import Path
 
 import click
-from flask import Flask, redirect, url_for
+from flask import Flask, abort, redirect, send_from_directory, url_for
 
 from .coordinator import coordinator
 from .demo import initialize_demo, polish_samples
 from .forms import csrf_token
+from .planning_routes import planning
 from .presentation import SHIFT_DETAILS, exact_utc, relative_time, schedule_order
 from .store import STATUS_LABELS, CoordinatorStore
 from .volunteer import volunteer
@@ -27,12 +28,19 @@ def create_app(config=None, *, store=None):
     )
     app.register_blueprint(coordinator)
     app.register_blueprint(volunteer)
+    app.register_blueprint(planning)
     app.jinja_env.globals.update(
         csrf_token=csrf_token, status_labels=STATUS_LABELS, shift_details=SHIFT_DETAILS
     )
     app.jinja_env.filters.update(
         relative_time=relative_time, exact_utc=exact_utc, schedule_order=schedule_order
     )
+
+    @app.get("/calendar-assets/<name>")
+    def calendar_asset(name):
+        if name not in {"calendar.mjs", "calendar.css"}:
+            abort(404)
+        return send_from_directory(Path(app.root_path).parent / "docs", name)
 
     @app.get("/")
     def index():

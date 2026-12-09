@@ -7,6 +7,9 @@
   --muted: #5d6b64;
   --border: #d9dfd7;
   --tint: #ebf3ee;
+  --week-border: var(--border);
+  --week-surface: #fff;
+  --week-focus: var(--forest);
 }
 * {
   box-sizing: border-box;

@@ -30,7 +30,22 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 
 **Integration revision.** The integration branch combines current main at `476fdf4` (Anabhayan's intake and isolated scheduling prototype, Jasdeep's specification and receipt/history) with B's State comparison, coordinator boundary fix and group documents. The merged application passed all 73 tests locally. The finishing work is tracked in [PR #4](https://github.com/dlg309/Group-Customer-Studio/pull/4). Its integrated code passed [GitHub Actions](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540), including the complete suite and both stylesheets.
 
-**Still open.** Each person completes their own walkthrough, teammates confirm ownership, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. Anabhayan's [isolated scheduling prototype](prototypes/harbor-week.html) remains a separate design exploration. The tested Flask workflow uses the three fixed shifts.
+**Still open.** Each person completes their own walkthrough, teammates confirm ownership, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. The Flask workflow uses three fixed shift slots. See the [Member A scheduling handoff](MEMBER-A-HANDOFF.md#weekly-scheduling-integration).
+
+## Try the scheduling views
+
+- [Original weekly prototype](prototypes/harbor-week.html). Download or clone the file and open it directly in a browser.
+- [Public GitHub Pages demo](https://dlg309.github.io/Group-Customer-Studio/). Choose a public account, use **Autofill** and sign in. You can also register a fictional volunteer account with an address ending in `.example`. **My Requests** shows the recorded decision and receipt history when you return to the account. The public simulation shares data within one browser profile. **Reset demo** clears its accounts and requests. The local Flask app uses SQLite.
+- **Preview the scheduling branch locally.** Run `python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open [localhost:8000](http://127.0.0.1:8000/). Select a date and time slot, submit, then switch to admin to find the request in the schedule and queue. Use **Show day** on narrow screens. GitHub Pages publishes from main.
+- **Flask application.** Follow the setup below. Volunteers choose a dated shift card. The coordinator schedule reads pending and confirmed requests from SQLite. Choose **Next week** from the seeded starting week to see Tuesday's overlapping Pantry requests in the seeded schedule.
+
+## Scheduling and proposed changes
+
+- Volunteers set available dates and time windows, preferred activities, and a weekly hour goal. The planner picks compatible slots with room, favors slots that need coverage when plans are otherwise comparable, and lets volunteers edit the selection before batch submission.
+- Coordinators set required coverage, capacity, and queue order. The calendar and queue identify requests that would help meet coverage. Overlapping requests for one volunteer and available-place shortages are flagged. The shortlist avoids scheduling that volunteer for simultaneous shifts. When two volunteers report complementary partial availability, the planner suggests a split time for review.
+- A coordinator can propose or edit an alternate shift on a request submitted through the planner. The volunteer can accept, decline, edit a pending request, or withdraw. Accepting creates a linked pending request for the new shift. A coordinator still confirms it, and both records retain their history.
+- The [Pages demo](https://dlg309.github.io/Group-Customer-Studio/) uses a JavaScript planning engine and persistent simulated browser accounts. The local Flask [volunteer planner](http://127.0.0.1:5182/planning/volunteer/) and [coordinator planner](http://127.0.0.1:5182/planning/coordinator/) use Python, the same SQLite request and receipt history, and an additive planning schema that initializes on first use. The local planner recognizes volunteers by browser session. Keep it on loopback.
+- Split points are planning suggestions for the three seeded slots. Negotiation proposes existing slots and does not create new shifts. Availability and the hour goal drive recommendations; a volunteer can choose different slots before submitting. Staffing recommendations are recomputed from the saved preferences and current requests.
 
 ## Run in the VS Code terminal
 
@@ -74,6 +89,7 @@ Run these in a second terminal from the repository root.
 ```powershell
 .\.venv\Scripts\python -m playwright install chromium --only-shell
 .\.venv\Scripts\python -m pytest -q
+node --test tests/demo.test.mjs
 .\.venv\Scripts\ruff check .
 .\.venv\Scripts\ruff format --check .
 npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
@@ -84,6 +100,7 @@ npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
 ```bash
 .venv/bin/python -m playwright install chromium --only-shell
 .venv/bin/python -m pytest -q
+node --test tests/demo.test.mjs
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
 npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"

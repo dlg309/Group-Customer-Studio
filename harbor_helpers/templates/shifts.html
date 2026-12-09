@@ -14,7 +14,7 @@
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       {% if error %}<p class="notice error" id="intake-error" role="alert" tabindex="-1" autofocus>{{ error }}</p>{% endif %}
       <fieldset>
-        <legend class="sr-only">Choose a shift</legend>
+        <legend class="sr-only">Choose a dated time slot</legend>
         <div class="section-heading"><h2>Upcoming shifts</h2><span class="hint">December 12–15, 2026 · Eastern Time</span></div>
         <div class="shift-options">
           {% for shift in shifts|schedule_order %}
@@ -24,13 +24,13 @@
               <span class="shift-topline">
                 <span class="shift-choice"><input type="radio" name="shift_id" value="{{ shift.id }}" required
                   aria-labelledby="shift-name-{{ shift.id }}"
-                  aria-describedby="shift-availability-{{ shift.id }}{% if 'shift' in invalid_fields %} intake-error{% endif %}"
+                  aria-describedby="shift-schedule-{{ shift.id }} shift-availability-{{ shift.id }}{% if 'shift' in invalid_fields %} intake-error{% endif %}"
                   {% if 'shift' in invalid_fields %}aria-invalid="true"{% endif %}
                   {% if request.form.get('shift_id') == shift.id|string %}checked{% endif %}>
                   <span class="shift-name" id="shift-name-{{ shift.id }}">{{ shift.label }}</span></span>
                 <span class="status {{ 'neutral' if open_places == 0 else 'available' }}">{{ 'Full' if open_places == 0 else 'Open' }}</span>
               </span>
-              <span class="shift-schedule">{{ details.get('schedule', 'Schedule to be announced') }}</span>
+              <span class="shift-schedule" id="shift-schedule-{{ shift.id }}">{{ details.get('schedule', 'Schedule to be announced') }}</span>
               <span class="shift-location">{{ details.get('location', 'Harbor Helpers') }}</span>
               <span class="shift-note">{{ details.get('note', 'Help your local community.') }}</span>
               <span class="shift-availability" id="shift-availability-{{ shift.id }}">{{ open_places }} of {{ shift.maximum_capacity }} places open{% if open_places == 0 %}<span class="waitlist-note">Requests welcome for the waiting list</span>{% endif %}</span>

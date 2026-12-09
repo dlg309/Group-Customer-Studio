@@ -6,6 +6,7 @@
     <meta name="description" content="Try the Harbor Helpers volunteer coordination workflow with fictional demo data.">
     <title>Harbor Helpers · Interactive demo</title>
     <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./calendar.css">
     <script type="module" src="./app.mjs"></script>
   </head>
   <body>
@@ -14,9 +15,9 @@
       <div class="wrap mast-inner">
         <a class="brand" href="./">Harbor Helpers <span>DEMO</span></a>
         <div class="header-actions">
-          <span id="role-label" class="role-label">Choose a view</span>
-          <button id="switch-role" class="text-button" type="button" hidden>Switch role</button>
-          <button id="reset-demo" class="text-button" type="button">Start fresh</button>
+          <span id="role-label" class="role-label">Signed out</span>
+          <button id="switch-role" class="text-button" type="button" hidden>Switch account</button>
+          <button id="reset-demo" class="text-button" type="button">Reset demo</button>
         </div>
       </div>
     </header>
@@ -25,7 +26,7 @@
       <div id="app"></div>
     </main>
     <footer class="wrap footer">
-      <p>Portfolio demonstration · Fictional volunteers and shifts · Data stays in this browser tab and resets after 30 minutes of inactivity.</p>
+      <p>Simulated authentication · Use fictional information only · Demo data stays in this browser until reset or cleared.</p>
       <a href="https://github.com/dlg309/Group-Customer-Studio">View source code</a>
     </footer>
   </body>

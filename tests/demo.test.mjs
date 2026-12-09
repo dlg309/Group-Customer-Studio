@@ -1,6 +1,10 @@
+import { requestChange, staffingSettings, submitBatch } from "../docs/negotiation.mjs";
+import { recommendations, slotFacts, splitPoint, staffingPlan } from "../docs/planning.mjs";
+import { packDay } from "../docs/calendar.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SESSION_MS, decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
+import { addVolunteer, authenticate, COORDINATOR, ownRequests, VOLUNTEER, volunteerRegistration } from "../docs/accounts.mjs";
+import { decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
 
 test("a customer request stays pending, has history, and does not reserve capacity", () => {
   const demo = { ...freshDemo(1000), role: "customer" };
@@ -40,13 +44,97 @@ test("role switching preserves one demo and restricts actions", () => {
   assert.equal(demo.requests.at(-1).status, "approved");
 });
 
-test("separate demos and inactivity expiry reset only their own records", () => {
+test("persistent data resumes without expiry and legacy requests migrate to the public volunteer", () => {
   const first = submitRequest({ ...freshDemo(0), role: "customer" }, "Sparrow", 1, 100);
-  const second = freshDemo(0);
-  assert.equal(second.requests.length, 4);
-  assert.equal(resumeDemo(first, SESSION_MS - 1).requests.length, 5);
-  assert.equal(resumeDemo(first, SESSION_MS).requests.length, 4);
-  assert.equal(resumeDemo(second, 1000).requests.length, 4);
-  assert.equal(freshDemo(10000).requests.length, 4);
+  assert.equal(resumeDemo(JSON.parse(JSON.stringify(first)), 86400000).requests.length, 5);
+  const legacy = { ...first, version: 2, requests: first.requests.map((item) => item.id === 5 ? { ...item, owner: "customer" } : item) };
+  assert.equal(ownRequests(resumeDemo(legacy, 86400000), VOLUNTEER).length, 1);
+  assert.equal(freshDemo(86400000).requests.length, 4);
   assert.equal(resumeDemo(null, 1000).role, null);
+});
+
+test("fictional registration, public credentials, and account-specific decisions", async () => {
+  let demo = freshDemo(1000);
+  await assert.rejects(volunteerRegistration("Sparrow", "sparrow@example.com", "fake1234"), /fictional email/);
+  await assert.rejects(volunteerRegistration("Sparrow", "sparrow@harbor.example", "short"), /8 to 64/);
+  await assert.rejects(authenticate(demo, VOLUNTEER, "incorrect"), /incorrect/);
+  const publicVolunteer = await authenticate(demo, VOLUNTEER, "HarborVolunteer26!");
+  const coordinator = await authenticate(demo, COORDINATOR, "HarborCoordinator26!");
+  const account = await volunteerRegistration(" Sparrow ", " SPARROW@harbor.example ", "fictional123");
+  demo = addVolunteer(demo, account);
+  assert.throws(() => addVolunteer(demo, account), /already has/);
+  assert.throws(() => addVolunteer(demo, coordinator), /already has/);
+  assert.equal(account.password, undefined);
+  demo = resumeDemo(JSON.parse(JSON.stringify(demo)), 2000);
+  assert.equal((await authenticate(demo, account.email, "fictional123")).role, "customer");
+  demo = submitRequest({ ...demo, role: account.role, accountEmail: account.email }, account.name, 2, 3000);
+  demo = submitRequest({ ...demo, role: publicVolunteer.role, accountEmail: publicVolunteer.email }, "Robin", 2, 4000);
+  assert.throws(() => decide(demo, 5, "approved", 5000), /admin view/);
+  demo = decide({ ...demo, role: coordinator.role }, 5, "approved", 5000);
+  demo = decide(demo, 6, "rejected", 6000);
+  assert.equal(openPlaces(demo, 2), 1);
+  assert.deepEqual(ownRequests(demo, account.email).map(({ status, history }) => [status, history.at(-1).at]), [["approved", 5000]]);
+  assert.deepEqual(ownRequests(demo, VOLUNTEER).map(({ status, history }) => [status, history.at(-1).at]), [["rejected", 6000]]);
+});
+
+test("prototype lanes separate chained overlaps and reset at an adjacent slot", () => {
+  const events = [
+    { start: 120, end: 150 },
+    { start: 90, end: 120 },
+    { start: 30, end: 95 },
+    { start: 0, end: 60 },
+  ];
+  const packed = packDay(events);
+  assert.deepEqual(packed.map(({ lane, lanes }) => [lane, lanes]), [[0, 2], [1, 2], [0, 2], [0, 1]]);
+  assert.equal(events[0].start, 120);
+});
+
+test("planning recommends compatible slots and negotiation preserves both request histories", () => {
+  const now = Date.UTC(2026, 11, 8);
+  let demo = { ...freshDemo(now), role: "customer", accountEmail: VOLUNTEER };
+  const slots = slotFacts(demo);
+  const availability = slots.map((slot) => ({ date: slot.date, start: "08:00", end: "16:00" }));
+  assert.deepEqual(recommendations(slots, { availability, activities: [1, 3], goal: 4 }, []), [1, 3]);
+  assert.equal(splitPoint(slots[0], {
+    a: { availability: [{ date: slots[0].date, start: "09:00", end: "10:00" }] },
+    b: { availability: [{ date: slots[0].date, start: "10:00", end: "11:00" }] },
+  }), "10:00");
+  assert.throws(() => submitBatch(demo, "Sparrow", [1, 99], now), /Choose a shift/);
+  assert.equal(demo.requests.length, 4);
+  demo = submitBatch(demo, "Sparrow", [1, 3], now);
+  demo = staffingSettings({ ...demo, role: "admin" }, 1, 1, 1, "newest");
+  const updated = slotFacts(demo);
+  assert.deepEqual(staffingPlan(updated[0], demo.requests, updated).shortlist, [5]);
+  demo = requestChange(demo, 5, "propose", 2, now + 1);
+  assert.throws(() => requestChange({ ...demo, role: "customer", accountEmail: "someone@harbor.example" }, 5, "accept", 2, now + 2), /unavailable/);
+  demo = { ...demo, role: "customer" };
+  assert.throws(() => requestChange(demo, 5, "accept", 3, now + 2), /proposal changed/);
+  demo = requestChange(demo, 5, "accept", 2, now + 2);
+  assert.equal(demo.requests[4].follows, 7);
+  assert.equal(demo.requests[4].history.at(-1).label, "Accepted proposal");
+  assert.equal(demo.requests.at(-1).status, "pending");
+  assert.equal(openPlaces(demo, 2), 2);
+});
+
+test("declining a proposal keeps the original pending; editing and withdrawing remain auditable", () => {
+  let demo = { ...freshDemo(1000), role: "customer", accountEmail: VOLUNTEER };
+  demo = submitBatch(demo, "Sparrow", [1], 2000);
+  demo = requestChange({ ...demo, role: "admin" }, 5, "propose", 2, 3000);
+  demo = requestChange({ ...demo, role: "customer" }, 5, "decline-proposal", 2, 4000);
+  assert.equal(demo.requests.at(-1).status, "pending");
+  assert.equal(demo.requests.at(-1).proposal, null);
+  demo = requestChange(demo, 5, "edit", 3, 5000);
+  assert.equal(demo.requests.at(-1).shiftId, 3);
+  demo = requestChange(demo, 6, "withdraw", null, 6000);
+  assert.equal(demo.requests.at(-1).history.at(-1).label, "Withdrew request");
+  assert.equal(openPlaces(demo, 3), 2);
+});
+
+test("a submitted slot must match the chosen date", () => {
+  const now = Date.UTC(2026, 11, 8);
+  const demo = { ...freshDemo(now), role: "customer" };
+  assert.throws(() => submitRequest(demo, "Osprey", 1, now, "2026-12-12"), /selected date/);
+  const next = submitRequest(demo, "Osprey", 3, now, "2026-12-12");
+  assert.equal(next.requests.at(-1).shiftId, 3);
+  assert.equal(next.requests.at(-1).history[0].to, "pending");
 });

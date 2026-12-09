@@ -1,16 +1,17 @@
+import { VOLUNTEER } from "./accounts.mjs";
+
 export const SHIFTS = [
   { id: 1, label: "Pantry packing", capacity: 2, dayOffset: 2, start: "09:00", end: "11:00", location: "Harbor pantry", requirements: "Food-safe handling" },
   { id: 2, label: "Garden crew", capacity: 2, dayOffset: 2, start: "10:30", end: "12:30", location: "East pier garden", requirements: "Outdoor work" },
   { id: 3, label: "Supply sorting", capacity: 2, dayOffset: 4, start: "13:00", end: "15:00", location: "Pier 4 warehouse", requirements: "Lift up to 25 lb" },
 ];
-export const SESSION_MS = 30 * 60 * 1000;
 export const LABELS = { pending: "Pending review", approved: "Confirmed", rejected: "Declined" };
 
 export function freshDemo(now) {
   const seeded = [["Finch", 1], ["Puffin", 1], ["Tern", 1], ["Heron", 2]];
   return {
-    version: 2,
-    lastActive: now,
+    version: 3,
+    accounts: [],
     createdAt: now,
     nextId: 5,
     role: null,
@@ -26,18 +27,24 @@ export function freshDemo(now) {
 }
 
 export function resumeDemo(saved, now) {
-  if (!saved || saved.version !== 2 || !Array.isArray(saved.requests) || !Number.isFinite(saved.createdAt) ||
-      !Number.isFinite(saved.lastActive) || now < saved.lastActive ||
-      now - saved.lastActive >= SESSION_MS) {
+  if (![2, 3].includes(saved?.version) || !Array.isArray(saved.requests) || !Number.isFinite(saved.createdAt)) {
     return freshDemo(now);
   }
-  return { ...saved, lastActive: now };
+  if (saved.version === 3 && Array.isArray(saved.accounts)) return saved;
+  if (saved.version !== 2) return freshDemo(now);
+  return {
+    ...freshDemo(saved.createdAt),
+    nextId: saved.nextId,
+    requests: saved.requests.map((item) => ({
+      ...item, owner: item.owner === "customer" ? VOLUNTEER : item.owner,
+    })),
+  };
 }
 
 export function openPlaces(demo, shiftId) {
   const shift = SHIFTS.find((item) => item.id === shiftId);
   if (!shift) throw new Error("Choose a shift from the list.");
-  return shift.capacity - demo.requests.filter((item) => item.shiftId === shiftId && item.status === "approved").length;
+  return (demo.staffing?.[shiftId]?.capacity ?? shift.capacity) - demo.requests.filter((item) => item.shiftId === shiftId && item.status === "approved").length;
 }
 
 export function shiftDate(demo, shiftId) {
@@ -70,30 +77,34 @@ export function queueMetrics(demo) {
     const pending = demo.requests.filter((item) => item.shiftId === shift.id && item.status === "pending").length;
     return pending > openPlaces(demo, shift.id);
   }).length;
+  const totalCapacity = SHIFTS.reduce((total, shift) => total + (demo.staffing?.[shift.id]?.capacity ?? shift.capacity), 0);
   return {
     open: SHIFTS.reduce((total, shift) => total + openPlaces(demo, shift.id), 0),
     pending: demo.requests.filter((item) => item.status === "pending").length,
-    fillRate: Math.round((SHIFTS.reduce((total, shift) => total + shift.capacity - openPlaces(demo, shift.id), 0) / SHIFTS.reduce((total, shift) => total + shift.capacity, 0)) * 100),
+    fillRate: Math.round((SHIFTS.reduce((total, shift) => total + (demo.staffing?.[shift.id]?.capacity ?? shift.capacity) - openPlaces(demo, shift.id), 0) / (totalCapacity || 1)) * 100),
     needsHelp: shiftsNeedingHelp,
     approvalRate: decided.length ? Math.round(decided.filter((item) => item.status === "approved").length / decided.length * 100) : null,
     avgTurnaround: turnarounds.length ? Math.round(turnarounds.reduce((sum, value) => sum + value, 0) / turnarounds.length / 60000) : null,
   };
 }
 
-export function submitRequest(demo, labelInput, shiftInput, now) {
+export function submitRequest(demo, labelInput, shiftInput, now, dateInput = null) {
   if (demo.role !== "customer") throw new Error("Switch to the customer view to request a shift.");
   const label = labelInput.trim();
   if (label.length < 1 || label.length > 40) throw new Error("Use a fictional volunteer label of 1 to 40 characters.");
   const shiftId = Number(shiftInput);
   if (!SHIFTS.some((shift) => shift.id === shiftId)) throw new Error("Choose a shift from the list.");
-  if (demo.requests.some((item) => item.shiftId === shiftId && item.status !== "rejected" && item.label.trim().toLocaleLowerCase() === label.toLocaleLowerCase())) {
+  if (dateInput !== null && dateInput !== shiftDate(demo, shiftId)) {
+    throw new Error("Choose a time slot on the selected date.");
+  }
+  if (demo.requests.some((item) => item.shiftId === shiftId && item.status !== "rejected" && ((demo.accountEmail && item.owner === demo.accountEmail) || item.label.trim().toLocaleLowerCase() === label.toLocaleLowerCase()))) {
     throw new Error("This volunteer already has an active request for this shift.");
   }
   const id = demo.nextId;
   return {
     ...demo,
     nextId: id + 1,
-    requests: [...demo.requests, { id, label, shiftId, status: "pending", owner: "customer", history: [{ from: null, to: "pending", at: now }] }],
+    requests: [...demo.requests, { id, label, shiftId, status: "pending", owner: demo.accountEmail || VOLUNTEER, history: [{ from: null, to: "pending", at: now }] }],
   };
 }
 
