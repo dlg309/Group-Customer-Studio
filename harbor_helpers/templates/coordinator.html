@@ -1,5 +1,12 @@
 {% extends 'base.html' %}
 {% block title %}Coordinator dashboard{% endblock %}
+{% block styles %}
+  <link rel="stylesheet" href="{{ url_for('calendar_asset', name='calendar.css') }}">
+  <script type="module">
+    import { mountCalendar } from {{ url_for('calendar_asset', name='calendar.mjs')|tojson }};
+    mountCalendar(document.querySelector("#weekly-calendar"), {{ calendar_entries|tojson }}, {{ calendar_date|tojson }});
+  </script>
+{% endblock %}
 {% block content %}
   <header class="page-heading">
     <p class="eyebrow">THE COMMUNITY AT A GLANCE</p>
@@ -23,6 +30,12 @@
       {% endfor %}
     </div>
   </section>
+  {% if calendar_date %}
+  <section id="weekly-calendar" class="week-calendar">
+    <h2>Weekly schedule</h2>
+    <p>Enable JavaScript to view the calendar. Shift dates and requests are available below.</p>
+  </section>
+  {% endif %}
   <section id="queue" tabindex="-1" aria-labelledby="queue-title">
     <div class="section-heading queue-heading"><div><h2 id="queue-title">Request queue</h2><p class="hint">Only confirmed requests use a place. Pending requests need your review.</p></div><span class="queue-total">{{ filter_counts.all }} total requests</span></div>
     <nav class="filter-tabs" aria-label="Filter requests by status">

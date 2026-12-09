@@ -3,6 +3,18 @@
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 80% 0%, #123a4d 0%, transparent 32%), #071827; }
 button, input { font: inherit; }
+.account-form { display: grid; gap: .5rem; }
+.account-form button { justify-self: start; }
+.account-form input[type] { width: 100%; padding: .75rem; border: 1px solid #5f8091; border-radius: .5rem; color: #f3f8f8; background: #09202e; }
+.registration, .demo-credentials { border-top: 1px solid #315365; margin-top: 1rem; padding-top: 1rem; }
+.registration form { margin-top: 1rem; }
+.demo-credentials div, .volunteer-nav { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; margin-bottom: .65rem; }
+.demo-credentials code, .details dd { overflow-wrap: anywhere; }
+.volunteer-nav [aria-current] { border-color: #80ded0; background: #174252; }
+.volunteer-intake-panel { max-width: 42rem; }
+.request-records { display: grid; gap: 1rem; }
+.request-records summary { margin-block: .75rem; }
+.request-records button { margin-top: .75rem; }
 button { cursor: pointer; border: 1px solid #64d8c7; background: #64d8c7; color: #06242b; padding: .76rem 1rem; border-radius: .5rem; font-weight: 750; transition: background .15s, transform .15s; }
 button:hover { background: #a1eee2; transform: translateY(-1px); }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #f0be75; outline-offset: 3px; }
@@ -56,6 +68,8 @@ p { line-height: 1.6; color: #c4d5db; }
 .capacity-card small, .shift-option small { display: block; color: #acc5ce; }
 progress { width: 100%; height: .7rem; accent-color: #64d8c7; }
 fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; min-width: 0; }
+#shift-date { margin-bottom: 1rem; padding: .5rem; border-radius: .5rem; font: inherit; }
+#shift-date:focus-visible { outline: 3px solid #f0be75; outline-offset: 3px; }
 legend, .field-label { font-weight: 700; margin-bottom: .4rem; }
 .shift-options { display: grid; gap: .6rem; margin: 1rem 0; }
 .shift-option { display: flex; align-items: center; gap: .85rem; padding: .85rem; border: 1px solid #476777; border-radius: .55rem; cursor: pointer; }
