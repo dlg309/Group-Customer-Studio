@@ -1,3 +1,4 @@
+import { packDay } from "../docs/calendar.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SESSION_MS, decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
@@ -49,4 +50,25 @@ test("separate demos and inactivity expiry reset only their own records", () => 
   assert.equal(resumeDemo(second, 1000).requests.length, 4);
   assert.equal(freshDemo(10000).requests.length, 4);
   assert.equal(resumeDemo(null, 1000).role, null);
+});
+
+test("prototype lanes separate chained overlaps and reset at an adjacent slot", () => {
+  const events = [
+    { start: 120, end: 150 },
+    { start: 90, end: 120 },
+    { start: 30, end: 95 },
+    { start: 0, end: 60 },
+  ];
+  const packed = packDay(events);
+  assert.deepEqual(packed.map(({ lane, lanes }) => [lane, lanes]), [[0, 2], [1, 2], [0, 2], [0, 1]]);
+  assert.equal(events[0].start, 120);
+});
+
+test("a submitted slot must match the chosen date", () => {
+  const now = Date.UTC(2026, 11, 8);
+  const demo = { ...freshDemo(now), role: "customer" };
+  assert.throws(() => submitRequest(demo, "Osprey", 1, now, "2026-12-12"), /selected date/);
+  const next = submitRequest(demo, "Osprey", 3, now, "2026-12-12");
+  assert.equal(next.requests.at(-1).shiftId, 3);
+  assert.equal(next.requests.at(-1).history[0].to, "pending");
 });

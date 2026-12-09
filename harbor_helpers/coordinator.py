@@ -10,6 +10,7 @@ from flask import (
 )
 
 from .forms import valid_csrf
+from .presentation import SHIFT_DETAILS
 from .store import STATUS_LABELS, DecisionError
 
 coordinator = Blueprint("coordinator", __name__, url_prefix="/coordinator")
@@ -33,8 +34,31 @@ def render_queue(status, error=None):
     requests = [
         row for row in all_requests if status == "all" or row["status"] == status
     ]
+    calendar_entries = []
+    for row in all_requests:
+        slot = SHIFT_DETAILS.get(row["shift_label"])
+        if slot:
+            calendar_entries.append(
+                {
+                    "id": row["id"],
+                    "name": row["volunteer_label"],
+                    "shift": row["shift_label"],
+                    "status": row["status"],
+                    "label": STATUS_LABELS[row["status"]],
+                    "date": slot["iso_date"],
+                    "start": slot["start"],
+                    "end": slot["end"],
+                }
+            )
+    calendar_dates = [
+        SHIFT_DETAILS[shift["label"]]["iso_date"]
+        for shift in shifts
+        if shift["label"] in SHIFT_DETAILS
+    ]
     return render_template(
         "coordinator.html",
+        calendar_entries=calendar_entries,
+        calendar_date=min(calendar_dates, default=None),
         shifts=shifts,
         requests=requests,
         status=status,

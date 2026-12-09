@@ -1,5 +1,7 @@
 import { SHIFTS, LABELS, decide, freshDemo, openPlaces, queueMetrics, resumeDemo, scheduleConflict, shiftDate, submitRequest } from "./demo.mjs";
 
+import { mountCalendar } from "./calendar.mjs";
+
 const KEY = "harbor-helpers-demo-v1";
 const app = document.querySelector("#app");
 const notice = document.querySelector("#notice");
@@ -50,8 +52,12 @@ function shiftName(id) {
   return SHIFTS.find((shift) => shift.id === id)?.label || "Unknown shift";
 }
 
+function displayDate(iso) {
+  return new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 function shiftDetails(shift) {
-  const date = new Date(`${shiftDate(demo, shift.id)}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const date = displayDate(shiftDate(demo, shift.id));
   return `${date} · ${shift.start}–${shift.end} · ${shift.location} · ${shift.requirements}`;
 }
 
@@ -88,13 +94,16 @@ function capacityCards() {
 }
 
 function customer() {
+  const dates = [...new Set(SHIFTS.map((shift) => shiftDate(demo, shift.id)))].sort();
   const own = demo.requests.filter((item) => item.owner === "customer").reverse();
   return `<section class="page-heading"><div class="eyebrow">CUSTOMER VIEW</div><h1>Request a shift</h1>
     <p>Choose where you’d like to help. A coordinator will review your request.</p></section>
     <div class="two-column"><section class="panel" aria-labelledby="request-title">
       <h2 id="request-title">New request</h2><form id="request-form">
-      <fieldset><legend>Choose a shift</legend><p class="hint">A pending request reserves no place. Full shifts can still receive requests.</p>
-      <div class="shift-options">${SHIFTS.map((shift) => `<label class="shift-option"><input type="radio" name="shift" value="${shift.id}" required>
+      <label class="field-label" for="shift-date">Volunteer date</label>
+      <select id="shift-date" name="date">${dates.map((date) => `<option value="${date}">${displayDate(date)}</option>`).join("")}</select>
+      <fieldset><legend>Choose a time slot</legend><p class="hint">Eastern time. A pending request reserves no place. Full shifts can still receive requests.</p>
+      <div class="shift-options">${SHIFTS.map((shift) => `<label class="shift-option" data-date="${shiftDate(demo, shift.id)}"><input type="radio" name="shift" value="${shift.id}" required>
         <span><strong>${shift.label}</strong><small>${escapeHTML(shiftDetails(shift))}</small><small>${openPlaces(demo, shift.id)} of ${shift.capacity} places open</small></span></label>`).join("")}</div></fieldset>
       <label class="field-label" for="volunteer">Fictional volunteer label</label>
       <input id="volunteer" name="label" maxlength="40" required autocomplete="off" placeholder="e.g. Sparrow">
@@ -123,6 +132,7 @@ function admin() {
       <article><span>Avg. decision time</span><strong>${metrics.avgTurnaround === null ? "—" : `${metrics.avgTurnaround} min`}</strong><small>From request to decision</small></article>
     </section>
     <section aria-labelledby="capacity-title"><h2 id="capacity-title">Shift capacity</h2>${capacityCards()}</section>
+    <section id="weekly-calendar" class="week-calendar"></section>
     <section class="queue panel" aria-labelledby="queue-title"><div class="section-head"><h2 id="queue-title">Request queue</h2>
       <p>${demo.requests.length} total requests</p></div><nav class="filters" aria-label="Filter requests by status">
       ${["pending", "approved", "rejected", "all"].map((key) => `<button class="filter" data-action="filter" data-filter="${key}" ${filter === key ? 'aria-current="true"' : ""}>${LABELS[key] || "All"}</button>`).join("")}</nav>
@@ -155,7 +165,8 @@ function receipt(id) {
     <p>Follow the stored status of your fictional request.</p></section>
     <div class="two-column"><section class="panel"><h2>Current status</h2>${statusBadge(item.status)}<p>${explanation}</p>
       <dl class="details"><div><dt>Volunteer label</dt><dd>${escapeHTML(item.label)}</dd></div>
-      <div><dt>Selected shift</dt><dd>${escapeHTML(shiftName(item.shiftId))}</dd></div></dl>
+      <div><dt>Selected shift</dt><dd>${escapeHTML(shiftName(item.shiftId))}</dd></div>
+      <div><dt>Date and time</dt><dd>${escapeHTML(shiftDetails(SHIFTS.find((shift) => shift.id === item.shiftId)))} · Eastern time</dd></div></dl>
       <button class="secondary" data-action="back">Back to requests</button></section>
       <section class="panel"><h2>Status history</h2><ol class="events">${item.history.map((event) => `<li><strong>${event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`}</strong>
         <time datetime="${new Date(event.at).toISOString()}">${new Date(event.at).toLocaleString()}</time></li>`).join("")}</ol></section></div>`;
@@ -165,9 +176,20 @@ function render() {
   roleLabel.textContent = demo.role === "customer" ? "Customer view" : demo.role === "admin" ? "Admin view" : "Choose a view";
   switchRole.hidden = !demo.role;
   if (!demo.role || screen === "home") app.innerHTML = home();
-  else if (demo.role === "admin") app.innerHTML = admin();
+  else if (demo.role === "admin") {
+    app.innerHTML = admin();
+    const entries = demo.requests.map((item) => {
+      const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
+      return { id: item.id, name: item.label, shift: shift.label, status: item.status, label: LABELS[item.status],
+        date: shiftDate(demo, shift.id), start: shift.start, end: shift.end };
+    });
+    mountCalendar(document.querySelector("#weekly-calendar"), entries, shiftDate(demo, SHIFTS[0].id));
+  }
   else if (screen === "receipt") app.innerHTML = receipt(currentReceipt);
-  else app.innerHTML = customer();
+  else {
+    app.innerHTML = customer();
+    showDateSlots();
+  }
 }
 
 load();
@@ -208,8 +230,22 @@ app.addEventListener("change", (event) => {
     sort = event.target.value;
     render();
   }
+  if (event.target.id === "shift-date") {
+    showDateSlots();
+    updateConflictHint();
+  }
   if (event.target.name === "shift" || event.target.id === "volunteer") updateConflictHint();
 });
+
+function showDateSlots() {
+  const date = document.querySelector("#shift-date").value;
+  for (const option of app.querySelectorAll(".shift-option[data-date]")) {
+    option.hidden = option.dataset.date !== date;
+    const radio = option.querySelector("input");
+    radio.disabled = option.hidden;
+    if (option.hidden) radio.checked = false;
+  }
+}
 
 function updateConflictHint() {
   const hint = document.querySelector("#conflict-hint");
@@ -231,11 +267,14 @@ app.addEventListener("submit", (event) => {
   checkExpiry();
   try {
     const form = new FormData(event.target);
-    demo = submitRequest(demo, form.get("label") || "", form.get("shift"), Date.now());
+    demo = submitRequest(demo, form.get("label") || "", form.get("shift"), Date.now(), form.get("date"));
     currentReceipt = demo.nextId - 1;
     screen = "receipt";
     message(`Request #${currentReceipt} submitted. It is pending review.`);
-  } catch (error) { message(error.message, true); }
+  } catch (error) {
+    message(error.message, true);
+    return;
+  }
   save();
   render();
 });
@@ -260,7 +299,13 @@ resetButton.addEventListener("click", () => {
   render();
 });
 
-window.addEventListener("focus", () => { checkExpiry(); render(); });
+function refreshExpiredDemo() {
+  const requests = demo.requests;
+  checkExpiry();
+  if (demo.requests !== requests) render();
+}
+
+window.addEventListener("focus", refreshExpiredDemo);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) { checkExpiry(); render(); }
+  if (!document.hidden) refreshExpiredDemo();
 });

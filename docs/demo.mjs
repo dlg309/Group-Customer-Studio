@@ -80,12 +80,15 @@ export function queueMetrics(demo) {
   };
 }
 
-export function submitRequest(demo, labelInput, shiftInput, now) {
+export function submitRequest(demo, labelInput, shiftInput, now, dateInput = null) {
   if (demo.role !== "customer") throw new Error("Switch to the customer view to request a shift.");
   const label = labelInput.trim();
   if (label.length < 1 || label.length > 40) throw new Error("Use a fictional volunteer label of 1 to 40 characters.");
   const shiftId = Number(shiftInput);
   if (!SHIFTS.some((shift) => shift.id === shiftId)) throw new Error("Choose a shift from the list.");
+  if (dateInput !== null && dateInput !== shiftDate(demo, shiftId)) {
+    throw new Error("Choose a time slot on the selected date.");
+  }
   if (demo.requests.some((item) => item.shiftId === shiftId && item.status !== "rejected" && item.label.trim().toLocaleLowerCase() === label.toLocaleLowerCase())) {
     throw new Error("This volunteer already has an active request for this shift.");
   }

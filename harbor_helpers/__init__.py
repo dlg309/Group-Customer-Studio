@@ -3,7 +3,7 @@ import secrets
 from pathlib import Path
 
 import click
-from flask import Flask, redirect, url_for
+from flask import Flask, abort, redirect, send_from_directory, url_for
 
 from .coordinator import coordinator
 from .demo import initialize_demo, polish_samples
@@ -33,6 +33,12 @@ def create_app(config=None, *, store=None):
     app.jinja_env.filters.update(
         relative_time=relative_time, exact_utc=exact_utc, schedule_order=schedule_order
     )
+
+    @app.get("/calendar-assets/<name>")
+    def calendar_asset(name):
+        if name not in {"calendar.mjs", "calendar.css"}:
+            abort(404)
+        return send_from_directory(Path(app.root_path).parent / "docs", name)
 
     @app.get("/")
     def index():

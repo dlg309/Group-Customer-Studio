@@ -1,0 +1,57 @@
+.week-calendar {
+  margin-block: 1.5rem 2rem;
+  padding: clamp(.65rem, 2vw, 1.2rem);
+  border: 1px solid var(--week-border, #315365);
+  border-radius: .8rem;
+  background: var(--week-surface, #0e2939);
+}
+.week-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; }
+.week-range { margin: .75rem 0; }
+.week-calendar [hidden] { display: none; }
+.week-scroll { max-inline-size: 100%; overflow: auto; border: 1px solid var(--week-border, #315365); }
+.week-grid { display: grid; grid-template-columns: var(--week-columns); }
+.week-column { border-inline-end: 1px solid var(--week-border, #315365); }
+.week-heading { min-block-size: 3.25rem; margin: 0; padding: .45rem .3rem; font: inherit; font-weight: 700; }
+.week-timeline, .week-hours { block-size: calc(var(--hour-count) * 3rem); }
+.week-timeline {
+  display: flow-root;
+  position: relative;
+  background: repeating-linear-gradient(to bottom, var(--week-border, #315365) 0 1px, transparent 1px 3rem);
+}
+.week-hours > div { block-size: 3rem; padding: .2rem; font-size: .78rem; }
+.week-empty { margin: .4rem; font-size: .78rem; }
+.week-event {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: .3rem;
+  border: 1px solid #61d2bc;
+  border-radius: .35rem;
+  background: #c8f1e7;
+  color: #163a32;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: .74rem;
+  line-height: 1.25;
+  text-align: start;
+}
+.week-event span, .week-event strong { max-inline-size: 100%; }
+.week-event[data-color="1"] { --event-color: #ffebbe; background: var(--event-color); border-color: #ce9a40; }
+.week-event[data-color="2"] { --event-color: #e8dcff; background: var(--event-color); border-color: #aa8dd6; }
+.week-event[data-color="3"] { --event-color: #d7eaff; background: var(--event-color); border-color: #86a9e0; }
+.week-calendar .week-event:hover:not(:disabled) { color: #163a32; background: var(--event-color, #c8f1e7); filter: brightness(.94); transform: none; }
+.week-calendar :focus-visible { outline: 3px solid var(--week-focus, #f0be75); outline-offset: -3px; }
+.week-event:focus-visible { outline-color: #163a32; }
+.week-day-picker { display: none; }
+.week-details:empty { display: none; }
+.week-details { margin: .65rem 0 0; }
+@media (max-width: 700px) {
+  .week-day-picker { display: block; margin-bottom: .65rem; }
+  .week-grid { grid-template-columns: 3.5rem minmax(var(--day-width), 1fr); }
+  .week-other-day { display: none; }
+}
