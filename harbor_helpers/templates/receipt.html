@@ -3,17 +3,19 @@
 {% block content %}
   <div class="receipt">
     {% if row %}
+      {% set latest_event = history[-1] if history else none %}
+      {% set reopened = row.status == 'pending' and latest_event and latest_event.to_status == 'pending' and latest_event.from_status in ('approved', 'rejected') %}
       {% set explanations = {
         'pending': 'Your request is awaiting a coordinator decision. No place is reserved.',
         'approved': 'The coordinator confirmed your request. You have a place on this shift.',
-        'rejected': 'The coordinator declined your request. No place was reserved, and this request is closed.'
+        'rejected': 'The coordinator declined your request. No place is currently reserved.'
       } %}
       {% set current_status = 'Withdrawn' if row.withdrawn else status_labels[row.status] %}
       <h1>Request #{{ row.id }}</h1>
       <section class="card" aria-labelledby="receipt-status">
         <h2 id="receipt-status">Current status</h2>
         <p><strong class="status {{ row.status }}">{{ current_status }}</strong></p>
-        <p>{{ 'This request is closed.' if row.withdrawn else explanations[row.status] }}</p>
+        <p>{% if row.withdrawn %}This request is closed.{% elif reopened %}The coordinator reopened your request. It is awaiting another decision. No place is currently reserved.{% else %}{{ explanations[row.status] }}{% endif %}</p>
         <dl class="receipt-details">
           <div><dt>Volunteer label</dt><dd>{{ row.volunteer_label }}</dd></div>
           <div><dt>Selected shift</dt><dd>{{ row.shift_label }}</dd></div>
@@ -24,7 +26,7 @@
         <ol class="receipt-steps" role="list">
           <li {% if row.status == 'pending' %}aria-current="step"{% endif %}>
             <strong>Pending review · {% if row.status == 'pending' %}Current{% else %}Complete{% endif %}</strong>
-            <p>Request received.</p>
+            <p>{{ 'Request reopened.' if reopened else 'Request received.' }}</p>
           </li>
           <li {% if row.status != 'pending' %}aria-current="step"{% endif %}>
             {% if row.status == 'pending' %}
@@ -32,7 +34,7 @@
               <p>Confirmed or Declined.</p>
             {% else %}
               <strong>{{ current_status }} · Current</strong>
-              <p>Final decision recorded.</p>
+              <p>{{ 'Request closed.' if row.withdrawn else 'Decision recorded.' }}</p>
             {% endif %}
           </li>
         </ol>
@@ -44,7 +46,7 @@
             {% for event in history %}
               <li>
                 {% if event.from_status %}
-                  {{ status_labels[event.from_status] }} → {{ 'Withdrawn' if row.withdrawn and loop.last else status_labels[event.to_status] }}
+                  {% if event.to_status == 'pending' and event.from_status in ('approved', 'rejected') %}Request reopened · {% endif %}{{ status_labels[event.from_status] }} → {{ 'Withdrawn' if row.withdrawn and loop.last else status_labels[event.to_status] }}
                 {% else %}
                   Request submitted · {{ status_labels[event.to_status] }}
                 {% endif %}

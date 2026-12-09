@@ -121,6 +121,12 @@ button.filter[aria-current=true] { border-color: #64d8c7; background: #174252; c
 .details div { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid #315365; padding: .65rem 0; }
 .details dt { color: #adc5ce; }
 .details dd { margin: 0; font-weight: 700; text-align: right; }
+.receipt { overflow-wrap: anywhere; }
+.receipt-steps { display: grid; gap: .6rem; padding: 0; margin: 0; list-style: none; }
+.receipt-steps li { border: 1px solid #476777; border-radius: .55rem; padding: .65rem .85rem; }
+.receipt-steps [aria-current="step"] { border-color: #64d8c7; background: #174252; color: #a6faed; font-weight: 750; }
+.receipt-steps + .hint { margin: .75rem 0 0; }
+.receipt-history { grid-column: 1 / -1; }
 .events { padding-left: 1.3rem; }
 .events li { padding: .15rem 0 1rem .6rem; }
 .events time { display: block; color: #adc5ce; margin-top: .35rem; font-size: .85rem; }

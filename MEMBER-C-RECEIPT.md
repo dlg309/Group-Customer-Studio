@@ -39,3 +39,58 @@ Real classmate feedback and the issue, fix and observed retest are pending. Memb
 ## Demo
 
 Start the app using the [README setup](README.md#run-in-the-vs-code-terminal). Submit a fictional label at `/shifts/`, save the receipt URL and show Pending review with its submission timestamp. Confirm it in `/coordinator/` and reopen the receipt to show the same request details and the added decision event. Submit a second request and decline it to show the other outcome. Stop and restart Flask, then revisit both URLs. Open `/shifts/requests/999999` to show the missing-request page and return link.
+
+## Planned enhancements — December 8, 2026
+
+[Issue #12](https://github.com/dlg309/Group-Customer-Studio/issues/12) follows up on my original request tracking work after team integration. The [shared specification](SPEC.md#7-member-c-receipt-enhancements--december-8-2026) records the alternatives, acceptance criteria, and regression plan approved before implementation.
+
+- **Browser demo.** The receipt shows a status and history but leaves the next step implicit. I plan to add a responsive progression list with a visible and programmatic current step. The browser demo will keep its existing history, `sessionStorage`, role switching, and final decision rules.
+- **Flask receipt.** After Diego's reopening change, the receipt can display an earlier decision followed by Pending review, but the progression treats pending as new and calls a decision final. I plan to explain when a request is awaiting another decision, show whether a place is currently reserved, and display each reopening and later decision using the saved SQLite events and timestamps. The receipt will keep reading from the existing store.
+- **Flask intake.** A successful submission returns to Anabhayan's shift page with a numbered notice. I plan to add a keyboard-accessible **View request status** link to that notice using the ID just saved. Invalid submissions will keep their existing errors without a success link.
+
+The technical review found possible overlap with Diego's [PR #10](https://github.com/dlg309/Group-Customer-Studio/pull/10) in the static demo files and with Anabhayan's [PR #5](https://github.com/dlg309/Group-Customer-Studio/pull/5) and [PR #7](https://github.com/dlg309/Group-Customer-Studio/pull/7) in the shared specification. I plan to verify the browser and Flask flows at phone and desktop widths, use the receipt and link by keyboard, and check that reopened request history survives a Flask restart with the same test database.
+
+## Issue #12 implementation
+
+- **Browser demo.** The two-step list shows Pending review and a decision slot. It marks one step as current in text and through `aria-current="step"`. The receipt heading receives focus on entry, and **Back to requests** focuses that request’s **View status** button. The progression uses the saved demo status and keeps the existing history, scheduling, analytics, and decision rules.
+- **Flask receipt.** The receipt still uses the existing SQLite snapshot. A currently pending request gets reopened wording when its latest saved event moves it from Confirmed or Declined back to Pending review. Each reopening remains visible in the timeline alongside its saved UTC timestamp. The current status explains whether the volunteer has a reserved place.
+- **Flask intake.** A successful submission still redirects to intake with a 303. Its one-time notice carries the saved ID and renders a native **View request status** link. The existing coordinator notices and dismiss button use the same behavior as before.
+
+### Automated verification for Issue #12
+
+- **Python.** All 75 non-browser tests passed. The new tests cover repeated reopening from both outcomes, saved event order and timestamps, a separate application instance reading the same database, validation, distinct receipt links, and one-time notices.
+- **Database restart.** Two independent Flask test-client processes read the same temporary SQLite database. After the first process exited, the second returned identical receipt HTML and all five stored event timestamps. The coordinator’s pending queue and capacity matched the receipt. The local demo database was left untouched.
+- **Browser demo.** All four Node rule tests passed. A simulated DOM check verified the current-step markup, receipt explanations, timestamp counts, and focus targets in all three states.
+- **Formatting.** Ruff lint and format checks passed, along with Prettier 3.6.2 for the Flask stylesheets, Node syntax validation, and `git diff --check`.
+- **My Mac Terminal run.** The full suite reported 93 passed in 20.96 seconds with one existing deprecation warning. This included all 18 Playwright browser tests. The earlier Codex workspace run was blocked at Chromium launch by a macOS Mach port permission error.
+
+### Manual verification and feedback
+
+For Issue #12, I manually reopened both a declined and a confirmed request in Flask and recorded subsequent decisions. In the local public browser demo, I checked a confirmed receipt, its status progression, and its timestamped history. The earlier Mac walkthrough above applies to the original receipt. A separate manual mobile and keyboard walkthrough for Issue #12 and a deployed Pages smoke test remain pending. Teammate and classmate feedback are also pending.
+
+Run the browser checks from the repository root in a regular Mac Terminal:
+
+```sh
+source .venv/bin/activate
+python -m playwright install chromium
+python -m pytest -q
+```
+
+## Post-integration verification — December 9, 2026
+
+Integrated the Issue #12 implementation with GitHub main
+at dbf9b00, preserving the team's scheduling, account,
+request ownership, and shift negotiation functionality.
+
+- Implementation commit: 734a0b9.
+- Integration commit: 8b2ef77.
+- My Mac Terminal: 100 Python tests passed in 28.52
+  seconds, including 23 Playwright browser tests, with
+  one existing deprecation warning.
+- All 9 Node tests passed.
+- Ruff lint and formatting checks passed (31 files).
+- Git diff check passed.
+- All three merge conflicts were resolved.
+
+These results verify the combined local implementation.
+Deployed website verification remains pending.

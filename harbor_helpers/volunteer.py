@@ -42,7 +42,11 @@ def shifts():
             else:
                 record = store.receipt(request_id)
                 flash(
-                    f"Request #{request_id} submitted for {record['shift_label']}. Pending coordinator review."
+                    {
+                        "text": f"Request #{request_id} submitted for {record['shift_label']}. Pending coordinator review.",
+                        "request_id": request_id,
+                    },
+                    "request-submitted",
                 )
                 return redirect(url_for(".shifts"), code=303)
     shift_totals, _ = store.dashboard("approved")
