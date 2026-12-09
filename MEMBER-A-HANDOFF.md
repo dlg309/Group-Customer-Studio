@@ -63,7 +63,23 @@ The current validation feedback maps stable baseline messages to fields. If the 
 
 The [isolated scheduling prototype](prototypes/harbor-week.html) uses fictional data. Volunteers can compare dated time slots and see which are full before selecting. Coordinators can scan a weekly grid, inspect the requests for a specific shift, and try simulated decisions. On mobile, the coordinator view shows the selected day.
 
-If approved, start by adding start and end timestamps to the three existing shifts and feed both screens from one weekly query. Keep current shift IDs, CSRF, request routes, and the server-side confirmation rule. Recurring shifts would need separate occurrence IDs so capacity and duplicate checks apply to the right date. The prototype has no app or database integration.
+The standalone prototype uses in-memory fixtures. Its lanes and day navigation were the starting point for the integrated views below.
+
+## Weekly scheduling integration
+
+Member A (Anabhayan) integrated the existing prototype into the volunteer and coordinator workflow with Codex assistance. The prototype demonstrated date and time selection, overlap lanes, and a mobile day view. GitHub main already showed shift times, capacity, and decisions, but coordinators had to infer overlap from queue rows.
+
+| Before | After | Files |
+| --- | --- | --- |
+| Public intake listed all slots together. Flask slot names omitted date and time from their programmatic descriptions. | Public intake filters times by date and verifies that the slot matches. Flask exposes the schedule and availability together on each native slot choice. The public receipt includes the chosen date and time. | `docs/app.mjs`, `docs/demo.mjs`, `docs/style.css`, `harbor_helpers/templates/shifts.html` |
+| The calendar ran on separate fixtures. Coordinators could see individual request times in the queue. | Both dashboards show pending and confirmed requests in side-by-side lanes, with text and distinct colors. Week buttons, a mobile day picker, and keyboard-activated details support calendar navigation above the queue. Declined requests remain in the queue and receipt history. | `docs/calendar.mjs`, `docs/calendar.css`, `docs/index.html`, `harbor_helpers/coordinator.py`, `harbor_helpers/templates/coordinator.html`, `harbor_helpers/static/coordinator.css` |
+| Flask had display-only dates for its seeded slots. | The calendar maps each existing request to structured time data through its shift. It uses existing shift IDs, SQL data, CSRF, transactions, and history. The public demo keeps its separate fictional session data. | `harbor_helpers/presentation.py`, `harbor_helpers/coordinator.py`, `harbor_helpers/__init__.py` |
+
+The Flask calendar covers the three seeded shifts. Requests for shifts without published times stay in the queue. Recurring shifts and volume beyond the fixed fixtures would need dated occurrence IDs for per-slot capacity and duplicate checks.
+
+**Verification.** 86 pytest cases and six Node tests passed. Coverage included overlapping requests, reload persistence, invalid intake, full shifts, confirmation, decline, and receipt history. Chromium exercised a live Pages decision and the branch preview on desktop and mobile. Ruff and Prettier passed.
+
+**Screenshots.** [Published queue before](review-evidence/published-before.png) / [Branch weekly schedule and queue](review-evidence/branch-desktop.png) / [Mobile day view with request details](review-evidence/branch-mobile.png).
 
 ## Individual contribution and presentation
 

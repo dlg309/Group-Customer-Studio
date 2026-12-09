@@ -30,7 +30,14 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 
 **Integration revision.** The integration branch combines current main at `476fdf4` (Anabhayan's intake and isolated scheduling prototype, Jasdeep's specification and receipt/history) with B's State comparison, coordinator boundary fix and group documents. The merged application passed all 73 tests locally. The finishing work is tracked in [PR #4](https://github.com/dlg309/Group-Customer-Studio/pull/4). Its integrated code passed [GitHub Actions](https://github.com/dlg309/Group-Customer-Studio/actions/runs/47737019540), including the complete suite and both stylesheets.
 
-**Still open.** Each person completes their own walkthrough, teammates confirm ownership, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. Anabhayan's [isolated scheduling prototype](prototypes/harbor-week.html) remains a separate design exploration. The tested Flask workflow uses the three fixed shifts.
+**Still open.** Each person completes their own walkthrough, teammates confirm ownership, and the team records actual classmate feedback, simulated acceptance and individual portfolio URLs. The Flask workflow uses three fixed shift slots. See the [Member A scheduling handoff](MEMBER-A-HANDOFF.md#weekly-scheduling-integration).
+
+## Try the scheduling views
+
+- [Original weekly prototype](prototypes/harbor-week.html). Download or clone the file and open it directly in a browser.
+- [Public GitHub Pages demo](https://dlg309.github.io/Group-Customer-Studio/). Use fictional labels. Roles are simulated and data stays in the browser tab.
+- **Preview the scheduling branch locally.** Run `python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open [localhost:8000](http://127.0.0.1:8000/). Select a date and time slot, submit, then switch to admin to find the request in the schedule and queue. Use **Show day** on narrow screens. GitHub Pages publishes from main.
+- **Flask application.** Follow the setup below. Volunteers choose a dated shift card. The coordinator schedule reads pending and confirmed requests from SQLite. Choose **Next week** to see Tuesday's overlapping Pantry requests in the seeded schedule.
 
 ## Run in the VS Code terminal
 
@@ -74,6 +81,7 @@ Run these in a second terminal from the repository root.
 ```powershell
 .\.venv\Scripts\python -m playwright install chromium --only-shell
 .\.venv\Scripts\python -m pytest -q
+node --test tests/demo.test.mjs
 .\.venv\Scripts\ruff check .
 .\.venv\Scripts\ruff format --check .
 npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
@@ -84,6 +92,7 @@ npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
 ```bash
 .venv/bin/python -m playwright install chromium --only-shell
 .venv/bin/python -m pytest -q
+node --test tests/demo.test.mjs
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
 npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
