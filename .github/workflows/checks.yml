@@ -13,4 +13,5 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: npx --yes prettier@3.6.2 --check "harbor_helpers/static/*.css"
+      - run: node --test tests/demo.test.mjs
       - run: python -m pytest -q

@@ -1,7 +1,8 @@
 import { packDay } from "../docs/calendar.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SESSION_MS, decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
+import { addVolunteer, authenticate, COORDINATOR, ownRequests, VOLUNTEER, volunteerRegistration } from "../docs/accounts.mjs";
+import { decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
 
 test("a customer request stays pending, has history, and does not reserve capacity", () => {
   const demo = { ...freshDemo(1000), role: "customer" };
@@ -41,15 +42,37 @@ test("role switching preserves one demo and restricts actions", () => {
   assert.equal(demo.requests.at(-1).status, "approved");
 });
 
-test("separate demos and inactivity expiry reset only their own records", () => {
+test("persistent data resumes without expiry and legacy requests migrate to the public volunteer", () => {
   const first = submitRequest({ ...freshDemo(0), role: "customer" }, "Sparrow", 1, 100);
-  const second = freshDemo(0);
-  assert.equal(second.requests.length, 4);
-  assert.equal(resumeDemo(first, SESSION_MS - 1).requests.length, 5);
-  assert.equal(resumeDemo(first, SESSION_MS).requests.length, 4);
-  assert.equal(resumeDemo(second, 1000).requests.length, 4);
-  assert.equal(freshDemo(10000).requests.length, 4);
+  assert.equal(resumeDemo(JSON.parse(JSON.stringify(first)), 86400000).requests.length, 5);
+  const legacy = { ...first, version: 2, requests: first.requests.map((item) => item.id === 5 ? { ...item, owner: "customer" } : item) };
+  assert.equal(ownRequests(resumeDemo(legacy, 86400000), VOLUNTEER).length, 1);
+  assert.equal(freshDemo(86400000).requests.length, 4);
   assert.equal(resumeDemo(null, 1000).role, null);
+});
+
+test("fictional registration, public credentials, and account-specific decisions", async () => {
+  let demo = freshDemo(1000);
+  await assert.rejects(volunteerRegistration("Sparrow", "sparrow@example.com", "fake1234"), /fictional email/);
+  await assert.rejects(volunteerRegistration("Sparrow", "sparrow@harbor.example", "short"), /8 to 64/);
+  await assert.rejects(authenticate(demo, VOLUNTEER, "incorrect"), /incorrect/);
+  const publicVolunteer = await authenticate(demo, VOLUNTEER, "HarborVolunteer26!");
+  const coordinator = await authenticate(demo, COORDINATOR, "HarborCoordinator26!");
+  const account = await volunteerRegistration(" Sparrow ", " SPARROW@harbor.example ", "fictional123");
+  demo = addVolunteer(demo, account);
+  assert.throws(() => addVolunteer(demo, account), /already has/);
+  assert.throws(() => addVolunteer(demo, coordinator), /already has/);
+  assert.equal(account.password, undefined);
+  demo = resumeDemo(JSON.parse(JSON.stringify(demo)), 2000);
+  assert.equal((await authenticate(demo, account.email, "fictional123")).role, "customer");
+  demo = submitRequest({ ...demo, role: account.role, accountEmail: account.email }, account.name, 2, 3000);
+  demo = submitRequest({ ...demo, role: publicVolunteer.role, accountEmail: publicVolunteer.email }, "Robin", 2, 4000);
+  assert.throws(() => decide(demo, 5, "approved", 5000), /admin view/);
+  demo = decide({ ...demo, role: coordinator.role }, 5, "approved", 5000);
+  demo = decide(demo, 6, "rejected", 6000);
+  assert.equal(openPlaces(demo, 2), 1);
+  assert.deepEqual(ownRequests(demo, account.email).map(({ status, history }) => [status, history.at(-1).at]), [["approved", 5000]]);
+  assert.deepEqual(ownRequests(demo, VOLUNTEER).map(({ status, history }) => [status, history.at(-1).at]), [["rejected", 6000]]);
 });
 
 test("prototype lanes separate chained overlaps and reset at an adjacent slot", () => {

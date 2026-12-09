@@ -38,7 +38,7 @@ function add(parent, tag, value, className) {
   return element;
 }
 
-export function mountCalendar(root, requests, initialDate) {
+export function mountCalendar(root, requests, initialDate, view = {}) {
   if (!root || !initialDate) return;
   const events = requests.filter((item) => item.status !== "rejected").map((item) => ({
     ...item, start: minutes(item.start), end: minutes(item.end),
@@ -46,8 +46,8 @@ export function mountCalendar(root, requests, initialDate) {
   }));
   const initial = dateAt(initialDate);
   const monday = dateAt(isoAt(initial, -((initial.getUTCDay() + 6) % 7)));
-  let week = 0;
-  let mobileDay = (initial.getUTCDay() + 6) % 7;
+  let week = view.week ?? 0;
+  let mobileDay = view.mobileDay ?? (initial.getUTCDay() + 6) % 7;
   const start = Math.min(8, ...events.map((item) => Math.floor(item.start / 60))) * 60;
   const end = Math.max(16, ...events.map((item) => Math.ceil(item.end / 60))) * 60;
 
@@ -122,4 +122,5 @@ export function mountCalendar(root, requests, initialDate) {
   next.addEventListener("click", () => { week++; clearDetails(); draw(); });
   picker.addEventListener("change", () => { mobileDay = Number(picker.value); clearDetails(); draw(); });
   draw();
+  return () => ({ week, mobileDay });
 }

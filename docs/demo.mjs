@@ -1,16 +1,17 @@
+import { VOLUNTEER } from "./accounts.mjs";
+
 export const SHIFTS = [
   { id: 1, label: "Pantry packing", capacity: 2, dayOffset: 2, start: "09:00", end: "11:00", location: "Harbor pantry", requirements: "Food-safe handling" },
   { id: 2, label: "Garden crew", capacity: 2, dayOffset: 2, start: "10:30", end: "12:30", location: "East pier garden", requirements: "Outdoor work" },
   { id: 3, label: "Supply sorting", capacity: 2, dayOffset: 4, start: "13:00", end: "15:00", location: "Pier 4 warehouse", requirements: "Lift up to 25 lb" },
 ];
-export const SESSION_MS = 30 * 60 * 1000;
 export const LABELS = { pending: "Pending review", approved: "Confirmed", rejected: "Declined" };
 
 export function freshDemo(now) {
   const seeded = [["Finch", 1], ["Puffin", 1], ["Tern", 1], ["Heron", 2]];
   return {
-    version: 2,
-    lastActive: now,
+    version: 3,
+    accounts: [],
     createdAt: now,
     nextId: 5,
     role: null,
@@ -26,12 +27,18 @@ export function freshDemo(now) {
 }
 
 export function resumeDemo(saved, now) {
-  if (!saved || saved.version !== 2 || !Array.isArray(saved.requests) || !Number.isFinite(saved.createdAt) ||
-      !Number.isFinite(saved.lastActive) || now < saved.lastActive ||
-      now - saved.lastActive >= SESSION_MS) {
+  if (![2, 3].includes(saved?.version) || !Array.isArray(saved.requests) || !Number.isFinite(saved.createdAt)) {
     return freshDemo(now);
   }
-  return { ...saved, lastActive: now };
+  if (saved.version === 3 && Array.isArray(saved.accounts)) return saved;
+  if (saved.version !== 2) return freshDemo(now);
+  return {
+    ...freshDemo(saved.createdAt),
+    nextId: saved.nextId,
+    requests: saved.requests.map((item) => ({
+      ...item, owner: item.owner === "customer" ? VOLUNTEER : item.owner,
+    })),
+  };
 }
 
 export function openPlaces(demo, shiftId) {
@@ -96,7 +103,7 @@ export function submitRequest(demo, labelInput, shiftInput, now, dateInput = nul
   return {
     ...demo,
     nextId: id + 1,
-    requests: [...demo.requests, { id, label, shiftId, status: "pending", owner: "customer", history: [{ from: null, to: "pending", at: now }] }],
+    requests: [...demo.requests, { id, label, shiftId, status: "pending", owner: demo.accountEmail || VOLUNTEER, history: [{ from: null, to: "pending", at: now }] }],
   };
 }
 

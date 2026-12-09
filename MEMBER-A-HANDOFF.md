@@ -81,6 +81,8 @@ The Flask calendar covers the three seeded shifts. Requests for shifts without p
 
 **Screenshots.** [Published queue before](review-evidence/published-before.png) / [Branch weekly schedule and queue](review-evidence/branch-desktop.png) / [Mobile day view with request details](review-evidence/branch-mobile.png).
 
+**Public release.** The Pages demo opens on volunteer scheduling sign-in. Public accounts have copy and autofill controls, registration creates volunteer-only accounts, and My Requests links each account's dated requests to the existing receipts and status history. Shared demo data persists in local browser storage while the selected account stays in the current tab. Resetting clears fictional registrations and decisions. Flask continues to use the existing SQLite workflow.
+
 ## Individual contribution and presentation
 
 **Individual contribution.** I redesigned volunteer intake, displayed confirmed-only availability, improved accessible validation, expanded intake coverage, and cross-reviewed Diego’s dashboard. The route continues to use the team’s submission and receipt workflow.

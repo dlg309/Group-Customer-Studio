@@ -35,9 +35,9 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 ## Try the scheduling views
 
 - [Original weekly prototype](prototypes/harbor-week.html). Download or clone the file and open it directly in a browser.
-- [Public GitHub Pages demo](https://dlg309.github.io/Group-Customer-Studio/). Use fictional labels. Roles are simulated and data stays in the browser tab.
+- [Public GitHub Pages demo](https://dlg309.github.io/Group-Customer-Studio/). Choose a public account, use **Autofill** and sign in. You can also register a fictional volunteer account with an address ending in `.example`. **My Requests** shows the recorded decision and receipt history when you return to the account. The public simulation shares data within one browser profile. **Reset demo** clears its accounts and requests. The local Flask app uses SQLite.
 - **Preview the scheduling branch locally.** Run `python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open [localhost:8000](http://127.0.0.1:8000/). Select a date and time slot, submit, then switch to admin to find the request in the schedule and queue. Use **Show day** on narrow screens. GitHub Pages publishes from main.
-- **Flask application.** Follow the setup below. Volunteers choose a dated shift card. The coordinator schedule reads pending and confirmed requests from SQLite. Choose **Next week** to see Tuesday's overlapping Pantry requests in the seeded schedule.
+- **Flask application.** Follow the setup below. Volunteers choose a dated shift card. The coordinator schedule reads pending and confirmed requests from SQLite. Choose **Next week** from the seeded starting week to see Tuesday's overlapping Pantry requests in the seeded schedule.
 
 ## Run in the VS Code terminal
 

@@ -1,8 +1,11 @@
 import { SHIFTS, LABELS, decide, freshDemo, openPlaces, queueMetrics, resumeDemo, scheduleConflict, shiftDate, submitRequest } from "./demo.mjs";
 
+import { addVolunteer, authenticate, demoAccount, DEMO_ACCOUNTS, ownRequests, volunteerRegistration } from "./accounts.mjs";
 import { mountCalendar } from "./calendar.mjs";
 
-const KEY = "harbor-helpers-demo-v1";
+const KEY = "harbor-helpers-demo-v3";
+const LEGACY_KEY = "harbor-helpers-demo-v1";
+const ACCOUNT_KEY = "harbor-helpers-account";
 const app = document.querySelector("#app");
 const notice = document.querySelector("#notice");
 const roleLabel = document.querySelector("#role-label");
@@ -13,33 +16,50 @@ let screen = "home";
 let currentReceipt = null;
 let filter = "pending";
 let sort = "newest";
+let calendarView;
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
 
 function save() {
-  sessionStorage.setItem(KEY, JSON.stringify(demo));
+  const { role, accountEmail, ...shared } = demo;
+  localStorage.setItem(KEY, JSON.stringify(shared));
 }
 
 function load() {
   let stored = null;
-  try { stored = JSON.parse(sessionStorage.getItem(KEY)); } catch { /* Invalid browser data starts a fresh demo. */ }
+  try {
+    stored = JSON.parse(localStorage.getItem(KEY) ?? sessionStorage.getItem(LEGACY_KEY));
+  } catch { /* Invalid browser data starts a fresh demo. */ }
   demo = resumeDemo(stored, Date.now());
-  save();
+  const account = demoAccount(demo, sessionStorage.getItem(ACCOUNT_KEY));
+  demo = { ...demo, role: account?.role ?? null, accountEmail: account?.email ?? null };
 }
 
-function checkExpiry() {
-  const resumed = resumeDemo(demo, Date.now());
-  if (resumed.requests !== demo.requests) {
-    demo = resumed;
-    screen = "home";
-    currentReceipt = null;
-    message("Your demo expired after 30 minutes of inactivity. A fresh demo is ready.");
-  } else {
-    demo = resumed;
-  }
-  save();
+function changeDemo(update) {
+  const commit = () => {
+    load();
+    const previous = demo;
+    demo = update(demo);
+    try { save(); } catch (error) {
+      demo = previous;
+      throw error;
+    }
+  };
+  return navigator.locks ? navigator.locks.request(KEY, commit) : Promise.resolve().then(commit);
+}
+
+function signIn(account) {
+  sessionStorage.setItem(ACCOUNT_KEY, account.email);
+  load();
+  screen = "dashboard";
+  currentReceipt = null;
+  filter = "pending";
+  calendarView = undefined;
+  message("Signed in as " + account.name + ".");
+  render();
+  app.querySelector("h1")?.focus();
 }
 
 function message(text, error = false) {
@@ -66,18 +86,74 @@ function statusBadge(status) {
 }
 
 function home() {
-  return `<section class="hero"><div class="eyebrow">INTERACTIVE PROJECT DEMO</div>
-    <h1>One request. Two perspectives.</h1>
-    <p>Harbor Helpers helps fictional volunteers request a shift and lets a coordinator confirm places without exceeding capacity.</p>
-    <div class="callout">Choose a view to begin. These are simulated roles, not secure accounts. Your changes stay in this browser tab.</div>
-    <div class="role-grid">
-      <article class="panel"><span class="step">01 / CUSTOMER</span><h2>Request a shift</h2>
-        <p>Choose a shift, submit a fictional volunteer label, and check your request status.</p>
-        <button data-action="role" data-role="customer">Enter customer view <span aria-hidden="true">→</span></button></article>
-      <article class="panel"><span class="step">02 / ADMIN</span><h2>Review requests</h2>
-        <p>See pending requests, confirm or decline them, and watch capacity update.</p>
-        <button data-action="role" data-role="admin">Enter admin view <span aria-hidden="true">→</span></button></article>
-    </div><p class="tip">Suggested walkthrough: submit as customer → switch to admin → decide → switch back to customer.</p></section>`;
+  return `<section class="page-heading"><h1>Volunteer scheduling</h1>
+    <p>Request a time slot or review the weekly coordinator calendar.</p>
+    <p class="callout">Simulated sign-in. Use fictional information and passwords. Demo accounts and requests are stored in this browser.</p></section>
+    <div class="two-column"><section class="panel">
+      <h2>Sign in</h2>
+      <form id="login-form" class="account-form">
+        <label for="login-email">Email</label><input id="login-email" name="email" type="email" required autocomplete="username" maxlength="100">
+        <label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password" maxlength="64">
+        <button type="submit">Sign in</button>
+      </form>
+      <details class="registration"><summary>Create a volunteer account</summary>
+        <form id="registration-form" class="account-form">
+          <label for="register-name">Fictional name</label><input id="register-name" name="name" required maxlength="40" autocomplete="off">
+          <label for="register-email">Fictional email</label><input id="register-email" name="email" type="email" required maxlength="100" placeholder="sparrow@harbor.example" aria-describedby="register-email-hint">
+          <small id="register-email-hint">Use an address ending in .example.</small>
+          <label for="register-password">Fictional password</label><input id="register-password" name="password" type="password" required minlength="8" maxlength="64" autocomplete="new-password" aria-describedby="register-password-hint">
+          <small id="register-password-hint">Use 8 to 64 characters.</small>
+          <button type="submit">Create volunteer account</button>
+        </form>
+      </details>
+    </section><section class="panel">
+      <h2>Public demo accounts</h2>
+      ${DEMO_ACCOUNTS.map((account, index) => `<div class="demo-credentials">
+        <h3>${account.name}</h3>
+        <div><code>${account.email}</code><button type="button" class="secondary small" data-action="copy" data-account="${index}" data-field="email" aria-label="Copy ${account.name} email">Copy email</button></div>
+        <div><code>${account.password}</code><button type="button" class="secondary small" data-action="copy" data-account="${index}" data-field="password" aria-label="Copy ${account.name} password">Copy password</button></div>
+        <button type="button" class="secondary small" data-action="autofill" data-account="${index}">Autofill ${account.name}</button>
+      </div>`).join("")}
+    </section></div>`;
+}
+
+function volunteerNav(active) {
+  return `<nav class="volunteer-nav" aria-label="Volunteer navigation">
+    <button type="button" class="secondary small" data-action="schedule" ${active === "schedule" ? 'aria-current="page"' : ""}>Request a shift</button>
+    <button type="button" class="secondary small" data-action="mine" ${active === "mine" ? 'aria-current="page"' : ""}>My Requests</button>
+  </nav>`;
+}
+
+function timeMarkup(at) {
+  const date = new Date(at);
+  return `<time datetime="${date.toISOString()}">${date.toLocaleString()}</time>`;
+}
+
+function requestDetails(item) {
+  const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
+  return `<dl class="details">
+    <div><dt>Volunteer name</dt><dd>${escapeHTML(item.label)}</dd></div>
+    <div><dt>Activity</dt><dd>${escapeHTML(shiftName(item.shiftId))}</dd></div>
+    <div><dt>Date and time</dt><dd>${displayDate(shiftDate(demo, shift.id))} · ${shift.start}–${shift.end} Eastern time</dd></div>
+    <div><dt>Submitted</dt><dd>${timeMarkup(item.history[0].at)}</dd></div>
+    <div><dt>Decision date</dt><dd>${item.status === "pending" ? "Awaiting decision" : timeMarkup(item.history.at(-1).at)}</dd></div>
+  </dl>`;
+}
+
+function requestHistory(item) {
+  return `<ol class="events">${item.history.map((event) => `<li>
+    <strong>${event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`}</strong>
+    ${timeMarkup(event.at)}</li>`).join("")}</ol>`;
+}
+
+function myRequests() {
+  const own = ownRequests(demo, demo.accountEmail).reverse();
+  return `${volunteerNav("mine")}<section class="page-heading"><h1>My Requests</h1></section>
+    ${own.length ? `<div class="request-records">${own.map((item) => `<article class="panel">
+      <h2>Request #${item.id}</h2>${statusBadge(item.status)}${requestDetails(item)}
+      <details><summary>Status history</summary>${requestHistory(item)}</details>
+      <button type="button" class="secondary small" data-action="receipt" data-id="${item.id}">View receipt for request #${item.id}</button>
+    </article>`).join("")}</div>` : `<p class="empty">You have no requests yet.</p>`}`;
 }
 
 function capacityCards() {
@@ -95,10 +171,10 @@ function capacityCards() {
 
 function customer() {
   const dates = [...new Set(SHIFTS.map((shift) => shiftDate(demo, shift.id)))].sort();
-  const own = demo.requests.filter((item) => item.owner === "customer").reverse();
-  return `<section class="page-heading"><div class="eyebrow">CUSTOMER VIEW</div><h1>Request a shift</h1>
+  const account = demoAccount(demo, demo.accountEmail);
+  return `${volunteerNav("schedule")}<section class="page-heading"><div class="eyebrow">VOLUNTEER VIEW</div><h1>Request a shift</h1>
     <p>Choose where you’d like to help. A coordinator will review your request.</p></section>
-    <div class="two-column"><section class="panel" aria-labelledby="request-title">
+    <section class="panel volunteer-intake-panel" aria-labelledby="request-title">
       <h2 id="request-title">New request</h2><form id="request-form">
       <label class="field-label" for="shift-date">Volunteer date</label>
       <select id="shift-date" name="date">${dates.map((date) => `<option value="${date}">${displayDate(date)}</option>`).join("")}</select>
@@ -106,13 +182,9 @@ function customer() {
       <div class="shift-options">${SHIFTS.map((shift) => `<label class="shift-option" data-date="${shiftDate(demo, shift.id)}"><input type="radio" name="shift" value="${shift.id}" required>
         <span><strong>${shift.label}</strong><small>${escapeHTML(shiftDetails(shift))}</small><small>${openPlaces(demo, shift.id)} of ${shift.capacity} places open</small></span></label>`).join("")}</div></fieldset>
       <label class="field-label" for="volunteer">Fictional volunteer label</label>
-      <input id="volunteer" name="label" maxlength="40" required autocomplete="off" placeholder="e.g. Sparrow">
+      <input id="volunteer" name="label" maxlength="40" required autocomplete="off" placeholder="e.g. Sparrow" value="${account.salt ? escapeHTML(account.name) : ""}">
       <p class="hint">Use an invented label with 1–40 characters.</p><p id="conflict-hint" class="warning-badge" hidden></p><button type="submit">Submit request</button>
-      </form></section><section class="panel" aria-labelledby="mine-title"><h2 id="mine-title">Your requests</h2>
-      ${own.length ? `<ul class="mine">${own.map((item) => `<li><div><strong>Request #${item.id}</strong><span>${escapeHTML(shiftName(item.shiftId))} · ${escapeHTML(item.label)}</span></div>
-        ${statusBadge(item.status)}<button class="secondary small" data-action="receipt" data-id="${item.id}">View status</button></li>`).join("")}</ul>` : `<p class="empty">No requests yet. Submit one to see its receipt and status history here.</p>`}
-      <div class="callout">After submitting, use <strong>Switch role</strong> to make a coordinator decision. Your request will stay here.</div>
-      </section></div>`;
+      </form></section>`;
 }
 
 function admin() {
@@ -123,8 +195,9 @@ function admin() {
     return pressure(b) - pressure(a) || byShiftDate(a, b);
   } : (a, b) => b.id - a.id);
   const metrics = queueMetrics(demo);
-  return `<section class="page-heading"><div class="eyebrow">ADMIN VIEW</div><h1>Coordinator dashboard</h1>
+  return `<section class="page-heading"><div class="eyebrow">COORDINATOR VIEW</div><h1>Coordinator dashboard</h1>
     <p>Review requests and confirm places. Only confirmed requests count toward capacity.</p></section>
+    <section id="weekly-calendar" class="week-calendar"></section>
     <section class="metric-strip" aria-label="Coordinator metrics">
       <article><span>Total open spots</span><strong>${metrics.open}</strong></article><article><span>Pending queue</span><strong>${metrics.pending}</strong></article>
       <article><span>Fill rate</span><strong>${metrics.fillRate}%</strong></article><article><span>Shifts needing help</span><strong>${metrics.needsHelp}</strong></article>
@@ -132,8 +205,7 @@ function admin() {
       <article><span>Avg. decision time</span><strong>${metrics.avgTurnaround === null ? "—" : `${metrics.avgTurnaround} min`}</strong><small>From request to decision</small></article>
     </section>
     <section aria-labelledby="capacity-title"><h2 id="capacity-title">Shift capacity</h2>${capacityCards()}</section>
-    <section id="weekly-calendar" class="week-calendar"></section>
-    <section class="queue panel" aria-labelledby="queue-title"><div class="section-head"><h2 id="queue-title">Request queue</h2>
+    <section class="queue panel" aria-labelledby="queue-title"><div class="section-head"><h2 id="queue-title" tabindex="-1">Request queue</h2>
       <p>${demo.requests.length} total requests</p></div><nav class="filters" aria-label="Filter requests by status">
       ${["pending", "approved", "rejected", "all"].map((key) => `<button class="filter" data-action="filter" data-filter="${key}" ${filter === key ? 'aria-current="true"' : ""}>${LABELS[key] || "All"}</button>`).join("")}</nav>
       <label class="sort-control">Sort by <select id="queue-sort"><option value="newest" ${sort === "newest" ? "selected" : ""}>Newest</option><option value="shift" ${sort === "shift" ? "selected" : ""}>Shift date</option><option value="demand" ${sort === "demand" ? "selected" : ""}>High-demand shifts</option></select></label>
@@ -154,75 +226,88 @@ function admin() {
 }
 
 function receipt(id) {
-  const item = demo.requests.find((row) => row.id === id && row.owner === "customer");
+  const item = ownRequests(demo, demo.accountEmail).find((row) => row.id === id);
   if (!item) return `<section class="panel"><h1>Request not found</h1><button data-action="back">Back to requests</button></section>`;
   const explanation = {
     pending: "Your request is awaiting a coordinator decision. No place is reserved.",
     approved: "The coordinator confirmed your request. You have a place on this shift.",
     rejected: "The coordinator declined your request. No place was reserved; this request is closed.",
   }[item.status];
-  return `<section class="page-heading"><div class="eyebrow">CUSTOMER RECEIPT</div><h1>Request #${item.id}</h1>
+  return `${volunteerNav("mine")}<section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1>
     <p>Follow the stored status of your fictional request.</p></section>
     <div class="two-column"><section class="panel"><h2>Current status</h2>${statusBadge(item.status)}<p>${explanation}</p>
-      <dl class="details"><div><dt>Volunteer label</dt><dd>${escapeHTML(item.label)}</dd></div>
-      <div><dt>Selected shift</dt><dd>${escapeHTML(shiftName(item.shiftId))}</dd></div>
-      <div><dt>Date and time</dt><dd>${escapeHTML(shiftDetails(SHIFTS.find((shift) => shift.id === item.shiftId)))} · Eastern time</dd></div></dl>
+      ${requestDetails(item)}
       <button class="secondary" data-action="back">Back to requests</button></section>
-      <section class="panel"><h2>Status history</h2><ol class="events">${item.history.map((event) => `<li><strong>${event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`}</strong>
-        <time datetime="${new Date(event.at).toISOString()}">${new Date(event.at).toLocaleString()}</time></li>`).join("")}</ol></section></div>`;
+      <section class="panel"><h2>Status history</h2>${requestHistory(item)}</section></div>`;
 }
 
 function render() {
-  roleLabel.textContent = demo.role === "customer" ? "Customer view" : demo.role === "admin" ? "Admin view" : "Choose a view";
+  roleLabel.textContent = demoAccount(demo, demo.accountEmail)?.name ?? "Signed out";
   switchRole.hidden = !demo.role;
-  if (!demo.role || screen === "home") app.innerHTML = home();
+  if (!demo.role) app.innerHTML = home();
   else if (demo.role === "admin") {
+    const previousCalendar = calendarView?.();
     app.innerHTML = admin();
     const entries = demo.requests.map((item) => {
       const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
       return { id: item.id, name: item.label, shift: shift.label, status: item.status, label: LABELS[item.status],
         date: shiftDate(demo, shift.id), start: shift.start, end: shift.end };
     });
-    mountCalendar(document.querySelector("#weekly-calendar"), entries, shiftDate(demo, SHIFTS[0].id));
+    calendarView = mountCalendar(document.querySelector("#weekly-calendar"), entries, shiftDate(demo, SHIFTS[0].id), previousCalendar);
   }
   else if (screen === "receipt") app.innerHTML = receipt(currentReceipt);
+  else if (screen === "mine") app.innerHTML = myRequests();
   else {
     app.innerHTML = customer();
     showDateSlots();
   }
+  app.querySelector("h1")?.setAttribute("tabindex", "-1");
 }
 
 load();
+if (!localStorage.getItem(KEY)) save();
+sessionStorage.removeItem(LEGACY_KEY);
 render();
 
-app.addEventListener("click", (event) => {
+app.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
-  checkExpiry();
   const action = button.dataset.action;
   try {
-    if (action === "role") {
-      if (!["customer", "admin"].includes(button.dataset.role)) return;
-      demo.role = button.dataset.role;
-      screen = "dashboard";
-      message(`Entered ${demo.role} view. Your demo data is preserved when you switch roles.`);
+    if (action === "autofill" || action === "copy") {
+      const account = DEMO_ACCOUNTS[Number(button.dataset.account)];
+      if (action === "copy") {
+        await navigator.clipboard.writeText(account[button.dataset.field]);
+        message("Copied the demo " + button.dataset.field + ".");
+      } else {
+        document.querySelector("#login-email").value = account.email;
+        document.querySelector("#login-password").value = account.password;
+        document.querySelector("#login-form button").focus();
+        message("Demo credentials filled. Choose Sign in.");
+      }
+      return;
     } else if (action === "filter" && demo.role === "admin") {
       filter = button.dataset.filter;
       message("");
     } else if (action === "decide") {
-      demo = decide(demo, Number(button.dataset.id), button.dataset.target, Date.now());
+      await changeDemo((latest) => decide(latest, Number(button.dataset.id), button.dataset.target, Date.now()));
       message(`Request #${button.dataset.id} ${LABELS[button.dataset.target].toLowerCase()}.`);
     } else if (action === "receipt" && demo.role === "customer") {
       currentReceipt = Number(button.dataset.id);
       screen = "receipt";
       message("");
-    } else if (action === "back" && demo.role === "customer") {
-      screen = "dashboard";
+    } else if (["back", "mine", "schedule"].includes(action) && demo.role === "customer") {
+      screen = action === "schedule" ? "dashboard" : "mine";
       message("");
     }
-  } catch (error) { message(error.message, true); }
-  save();
+  } catch (error) {
+    message(error.message, true);
+    if (action !== "decide") return;
+  }
   render();
+  if (["back", "mine", "schedule", "receipt"].includes(action)) app.querySelector("h1")?.focus();
+  if (action === "filter") app.querySelector('.filters [aria-current="true"]')?.focus();
+  if (action === "decide") app.querySelector("#queue-title")?.focus({ preventScroll: true });
 });
 
 app.addEventListener("change", (event) => {
@@ -261,51 +346,61 @@ app.addEventListener("input", (event) => {
   if (event.target.id === "volunteer") updateConflictHint();
 });
 
-app.addEventListener("submit", (event) => {
-  if (event.target.id !== "request-form") return;
+app.addEventListener("submit", async (event) => {
+  const formId = event.target.id;
+  if (!["login-form", "registration-form", "request-form"].includes(formId)) return;
   event.preventDefault();
-  checkExpiry();
+  const form = new FormData(event.target);
+  const submit = event.submitter;
+  if (submit) submit.disabled = true;
   try {
-    const form = new FormData(event.target);
-    demo = submitRequest(demo, form.get("label") || "", form.get("shift"), Date.now(), form.get("date"));
+    if (formId === "login-form") {
+      load();
+      signIn(await authenticate(demo, form.get("email"), form.get("password")));
+      return;
+    }
+    if (formId === "registration-form") {
+      const account = await volunteerRegistration(form.get("name"), form.get("email"), form.get("password"));
+      await changeDemo((latest) => addVolunteer(latest, account));
+      signIn(account);
+      return;
+    }
+    await changeDemo((latest) => submitRequest(latest, form.get("label") || "", form.get("shift"), Date.now(), form.get("date")));
     currentReceipt = demo.nextId - 1;
     screen = "receipt";
     message(`Request #${currentReceipt} submitted. It is pending review.`);
   } catch (error) {
     message(error.message, true);
     return;
+  } finally {
+    if (submit) submit.disabled = false;
   }
-  save();
   render();
+  app.querySelector("h1")?.focus();
 });
 
-switchRole.addEventListener("click", () => {
-  checkExpiry();
-  demo.role = null;
+function signOut(text) {
+  sessionStorage.removeItem(ACCOUNT_KEY);
+  load();
   screen = "home";
   currentReceipt = null;
-  message("Choose another view. Your request and decisions are still here.");
-  save();
+  message(text);
   render();
-});
-
-resetButton.addEventListener("click", () => {
-  demo = freshDemo(Date.now());
-  screen = "home";
-  currentReceipt = null;
-  filter = "pending";
-  message("Fresh demo started. Your previous demo changes were cleared.");
-  save();
-  render();
-});
-
-function refreshExpiredDemo() {
-  const requests = demo.requests;
-  checkExpiry();
-  if (demo.requests !== requests) render();
+  document.querySelector("#login-email")?.focus();
 }
 
-window.addEventListener("focus", refreshExpiredDemo);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) refreshExpiredDemo();
+switchRole.addEventListener("click", () => signOut("Signed out. Sign in to another demo account."));
+
+resetButton.addEventListener("click", async () => {
+  if (!window.confirm("Reset demo accounts, requests, and decisions in this browser?")) return;
+  try {
+    await changeDemo(() => freshDemo(Date.now()));
+    signOut("Demo reset. The public accounts and sample requests are ready.");
+  } catch (error) { message(error.message, true); }
+});
+
+window.addEventListener("storage", (event) => {
+  if (event.key !== KEY) return;
+  load();
+  if (demo.role === "admin" || screen === "mine" || screen === "receipt") render();
 });
