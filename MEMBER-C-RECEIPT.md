@@ -75,3 +75,22 @@ source .venv/bin/activate
 python -m playwright install chromium
 python -m pytest -q
 ```
+
+## Post-integration verification — December 9, 2026
+
+Integrated the Issue #12 implementation with GitHub main
+at dbf9b00, preserving the team's scheduling, account,
+request ownership, and shift negotiation functionality.
+
+- Implementation commit: 734a0b9.
+- Integration commit: 8b2ef77.
+- My Mac Terminal: 100 Python tests passed in 28.52
+  seconds, including 23 Playwright browser tests, with
+  one existing deprecation warning.
+- All 9 Node tests passed.
+- Ruff lint and formatting checks passed (31 files).
+- Git diff check passed.
+- All three merge conflicts were resolved.
+
+These results verify the combined local implementation.
+Deployed website verification remains pending.
