@@ -1,3 +1,5 @@
+import { requestChange, staffingSettings, submitBatch } from "../docs/negotiation.mjs";
+import { recommendations, slotFacts, splitPoint, staffingPlan } from "../docs/planning.mjs";
 import { packDay } from "../docs/calendar.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -85,6 +87,47 @@ test("prototype lanes separate chained overlaps and reset at an adjacent slot", 
   const packed = packDay(events);
   assert.deepEqual(packed.map(({ lane, lanes }) => [lane, lanes]), [[0, 2], [1, 2], [0, 2], [0, 1]]);
   assert.equal(events[0].start, 120);
+});
+
+test("planning recommends compatible slots and negotiation preserves both request histories", () => {
+  const now = Date.UTC(2026, 11, 8);
+  let demo = { ...freshDemo(now), role: "customer", accountEmail: VOLUNTEER };
+  const slots = slotFacts(demo);
+  const availability = slots.map((slot) => ({ date: slot.date, start: "08:00", end: "16:00" }));
+  assert.deepEqual(recommendations(slots, { availability, activities: [1, 3], goal: 4 }, []), [1, 3]);
+  assert.equal(splitPoint(slots[0], {
+    a: { availability: [{ date: slots[0].date, start: "09:00", end: "10:00" }] },
+    b: { availability: [{ date: slots[0].date, start: "10:00", end: "11:00" }] },
+  }), "10:00");
+  assert.throws(() => submitBatch(demo, "Sparrow", [1, 99], now), /Choose a shift/);
+  assert.equal(demo.requests.length, 4);
+  demo = submitBatch(demo, "Sparrow", [1, 3], now);
+  demo = staffingSettings({ ...demo, role: "admin" }, 1, 1, 1, "newest");
+  const updated = slotFacts(demo);
+  assert.deepEqual(staffingPlan(updated[0], demo.requests, updated).shortlist, [5]);
+  demo = requestChange(demo, 5, "propose", 2, now + 1);
+  assert.throws(() => requestChange({ ...demo, role: "customer", accountEmail: "someone@harbor.example" }, 5, "accept", 2, now + 2), /unavailable/);
+  demo = { ...demo, role: "customer" };
+  assert.throws(() => requestChange(demo, 5, "accept", 3, now + 2), /proposal changed/);
+  demo = requestChange(demo, 5, "accept", 2, now + 2);
+  assert.equal(demo.requests[4].follows, 7);
+  assert.equal(demo.requests[4].history.at(-1).label, "Accepted proposal");
+  assert.equal(demo.requests.at(-1).status, "pending");
+  assert.equal(openPlaces(demo, 2), 2);
+});
+
+test("declining a proposal keeps the original pending; editing and withdrawing remain auditable", () => {
+  let demo = { ...freshDemo(1000), role: "customer", accountEmail: VOLUNTEER };
+  demo = submitBatch(demo, "Sparrow", [1], 2000);
+  demo = requestChange({ ...demo, role: "admin" }, 5, "propose", 2, 3000);
+  demo = requestChange({ ...demo, role: "customer" }, 5, "decline-proposal", 2, 4000);
+  assert.equal(demo.requests.at(-1).status, "pending");
+  assert.equal(demo.requests.at(-1).proposal, null);
+  demo = requestChange(demo, 5, "edit", 3, 5000);
+  assert.equal(demo.requests.at(-1).shiftId, 3);
+  demo = requestChange(demo, 6, "withdraw", null, 6000);
+  assert.equal(demo.requests.at(-1).history.at(-1).label, "Withdrew request");
+  assert.equal(openPlaces(demo, 3), 2);
 });
 
 test("a submitted slot must match the chosen date", () => {

@@ -8,6 +8,7 @@ from flask import Flask, abort, redirect, send_from_directory, url_for
 from .coordinator import coordinator
 from .demo import initialize_demo, polish_samples
 from .forms import csrf_token
+from .planning_routes import planning
 from .presentation import SHIFT_DETAILS, exact_utc, relative_time, schedule_order
 from .store import STATUS_LABELS, CoordinatorStore
 from .volunteer import volunteer
@@ -27,6 +28,7 @@ def create_app(config=None, *, store=None):
     )
     app.register_blueprint(coordinator)
     app.register_blueprint(volunteer)
+    app.register_blueprint(planning)
     app.jinja_env.globals.update(
         csrf_token=csrf_token, status_labels=STATUS_LABELS, shift_details=SHIFT_DETAILS
     )

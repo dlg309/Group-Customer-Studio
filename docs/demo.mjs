@@ -44,7 +44,7 @@ export function resumeDemo(saved, now) {
 export function openPlaces(demo, shiftId) {
   const shift = SHIFTS.find((item) => item.id === shiftId);
   if (!shift) throw new Error("Choose a shift from the list.");
-  return shift.capacity - demo.requests.filter((item) => item.shiftId === shiftId && item.status === "approved").length;
+  return (demo.staffing?.[shiftId]?.capacity ?? shift.capacity) - demo.requests.filter((item) => item.shiftId === shiftId && item.status === "approved").length;
 }
 
 export function shiftDate(demo, shiftId) {
@@ -77,10 +77,11 @@ export function queueMetrics(demo) {
     const pending = demo.requests.filter((item) => item.shiftId === shift.id && item.status === "pending").length;
     return pending > openPlaces(demo, shift.id);
   }).length;
+  const totalCapacity = SHIFTS.reduce((total, shift) => total + (demo.staffing?.[shift.id]?.capacity ?? shift.capacity), 0);
   return {
     open: SHIFTS.reduce((total, shift) => total + openPlaces(demo, shift.id), 0),
     pending: demo.requests.filter((item) => item.status === "pending").length,
-    fillRate: Math.round((SHIFTS.reduce((total, shift) => total + shift.capacity - openPlaces(demo, shift.id), 0) / SHIFTS.reduce((total, shift) => total + shift.capacity, 0)) * 100),
+    fillRate: Math.round((SHIFTS.reduce((total, shift) => total + (demo.staffing?.[shift.id]?.capacity ?? shift.capacity) - openPlaces(demo, shift.id), 0) / (totalCapacity || 1)) * 100),
     needsHelp: shiftsNeedingHelp,
     approvalRate: decided.length ? Math.round(decided.filter((item) => item.status === "approved").length / decided.length * 100) : null,
     avgTurnaround: turnarounds.length ? Math.round(turnarounds.reduce((sum, value) => sum + value, 0) / turnarounds.length / 60000) : null,
@@ -96,7 +97,7 @@ export function submitRequest(demo, labelInput, shiftInput, now, dateInput = nul
   if (dateInput !== null && dateInput !== shiftDate(demo, shiftId)) {
     throw new Error("Choose a time slot on the selected date.");
   }
-  if (demo.requests.some((item) => item.shiftId === shiftId && item.status !== "rejected" && item.label.trim().toLocaleLowerCase() === label.toLocaleLowerCase())) {
+  if (demo.requests.some((item) => item.shiftId === shiftId && item.status !== "rejected" && ((demo.accountEmail && item.owner === demo.accountEmail) || item.label.trim().toLocaleLowerCase() === label.toLocaleLowerCase()))) {
     throw new Error("This volunteer already has an active request for this shift.");
   }
   const id = demo.nextId;

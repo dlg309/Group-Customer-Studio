@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Staffing plan' if view == 'coordinator' else 'Plan my week' }}{% endblock %}
+{% block styles %}
+  <link rel="stylesheet" href="{{ url_for('calendar_asset', name='calendar.css') }}">
+  {% if dates %}
+  <script type="module">
+    import { mountCalendar } from {{ url_for('calendar_asset', name='calendar.mjs')|tojson }};
+    mountCalendar(document.querySelector("#planning-calendar"), {{ entries|tojson }}, {{ dates[0]|tojson }});
+  </script>
+  {% endif %}
+{% endblock %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% macro alternative(row, open_only=false) %}
+  <label>Alternative shift
+    <select name="shift" required>
+      <option value="">Choose a shift</option>
+      {% for slot in slots.values() if slot.id != row.shift_id and (slot.open or not open_only) %}
+      <option value="{{ slot.id }}" {% if slot.id == row.proposed_shift %}selected{% endif %}>{{ slot.label }} · {{ slot.date }} · {{ slot.start }}–{{ slot.end }} ET</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+{% block content %}
+<header class="page-heading">
+  <h1>{{ 'Staffing plan' if view == 'coordinator' else 'Plan my week' }}</h1>
+  <p>Local Flask application · Changes are stored in SQLite.</p>
+  <a href="{{ url_for('.schedule', view='volunteer' if view == 'coordinator' else 'coordinator') }}">{{ 'Volunteer planner' if view == 'coordinator' else 'Coordinator planner' }}</a>
+</header>
+{% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
+{% if view == 'volunteer' %}
+<section class="card">
+  <h2>Availability</h2>
+  <form method="post">{{ token() }}
+    <fieldset><legend>Available days and times · Eastern time</legend>
+    {% for day in dates %}
+      {% set window = windows.get(day, ('08:00', '16:00')) %}
+      <p><label><input type="checkbox" name="day" value="{{ day }}" {% if day in windows %}checked{% endif %}> {{ day }}</label>
+         <label>Start <input type="time" name="start-{{ day }}" value="{{ window[0] }}" required></label>
+         <label>End <input type="time" name="end-{{ day }}" value="{{ window[1] }}" required></label></p>
+    {% endfor %}
+    </fieldset>
+    <fieldset><legend>Preferred activities</legend>
+    {% for slot in slots.values() %}
+      <label><input type="checkbox" name="activity" value="{{ slot.id }}" {% if slot.id in settings.activities %}checked{% endif %}> {{ slot.label }}</label>
+    {% endfor %}
+    </fieldset>
+    <p><label>Weekly hour goal <input type="number" name="goal" min="1" max="40" required value="{{ settings.goal }}"></label></p>
+    <button name="action" value="preferences">Find matching shifts</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Choose shifts to request</h2>
+  {% if windows %}<p>{{ 'Recommended shifts fit your availability, weekly hours, and activity choices.' if suggested else 'No open shifts fit your current preferences.' }}</p>{% endif %}
+  <form method="post">{{ token() }}
+    {% for slot in slots.values() if slot.id not in active %}
+      <p><label><input type="checkbox" name="shift_ids" value="{{ slot.id }}" {% if slot.id in suggested %}checked{% endif %}>
+      {{ slot.label }} · {{ slot.date }} · {{ slot.start }}–{{ slot.end }} ET · {{ slot.open }} open{% if slot.id in suggested %} · Recommended{% endif %}</label></p>
+    {% endfor %}
+    <p><label>Fictional volunteer name <input name="label" required maxlength="40"></label></p>
+    <button name="action" value="submit">Submit selected requests</button>
+  </form>
+</section>
+{% endif %}
+{% if dates %}<section class="week-calendar" id="planning-calendar"><h2>Weekly schedule</h2></section>{% endif %}
+{% if view == 'coordinator' %}
+<section aria-labelledby="coverage-plan">
+  <h2 id="coverage-plan">Coverage by shift</h2>
+  {% for slot in slots.values() %}
+    {% set plan = plans[slot.id] %}
+    <form method="post" class="card">{{ token() }}
+      <h3>{{ slot.label }}</h3>
+      <p>{{ slot.date }} · {{ slot.start }}–{{ slot.end }} ET</p>
+      <p>{{ slot.confirmed }} confirmed · {{ plan.shortage }} below coverage · {{ plan.overflow }} pending beyond available places · {{ plan.conflicts|length }} conflicts</p>
+      {% if plan.split %}<p>Two volunteers have partial availability. Consider splitting coverage at {{ plan.split }} ET. Review the two shorter time windows before offering them.</p>{% endif %}
+      <input type="hidden" name="shift" value="{{ slot.id }}">
+      <p><label>Required coverage <input name="coverage" type="number" min="0" max="100" value="{{ slot.coverage }}" required></label>
+      <label>Maximum capacity <input name="capacity" type="number" min="0" max="100" value="{{ slot.maximum_capacity }}" required></label>
+      <label>Queue preference <select name="priority"><option value="oldest">Oldest first</option><option value="newest" {% if slot.priority == 'newest' %}selected{% endif %}>Newest first</option></select></label></p>
+      <button name="action" value="staff">Save staffing</button>
+    </form>
+  {% endfor %}
+</section>
+{% endif %}
+<section aria-labelledby="planning-queue">
+  <h2 id="planning-queue">{{ 'Request queue' if view == 'coordinator' else 'My Requests' }}</h2>
+  {% if view == 'coordinator' %}
+  <nav class="filter-tabs" aria-label="Filter requests by status">
+    {% for status in ('pending', 'approved', 'rejected', 'all') %}
+      <a href="{{ url_for('.schedule', view=view, status=status) }}" {% if status == status_filter %}aria-current="page"{% endif %}>{{ status_labels.get(status, 'All') }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  {% for row in rows if row.shift_id in slots %}
+    {% set slot = slots[row.shift_id] %}
+    <article class="card" aria-label="Request {{ row.id }}">
+      <h3>#{{ row.id }} · {{ row.volunteer_label }}</h3>
+      <p>{{ slot.label }} · {{ slot.date }} · {{ slot.start }}–{{ slot.end }} ET</p>
+      <p>{{ 'Withdrawn' if row.withdrawn else status_labels[row.status] }}</p>
+      {% if row.submitted_at %}<p>Submitted {{ row.submitted_at }} UTC{% if row.status != 'pending' %} · Updated {{ row.last_status_at }} UTC{% endif %}</p>{% endif %}
+      <a href="{{ url_for('volunteer.receipt', request_id=row.id) }}">View receipt and status history</a>
+      {% if view == 'coordinator' and row.status == 'pending' %}
+      {% if row.id in plans[row.shift_id].shortlist %}<p>Recommended to meet required coverage.</p>{% endif %}
+      {% if row.id in plans[row.shift_id].conflicts %}<p>Overlaps another active request.</p>{% endif %}
+      <form method="post">{{ token() }}
+        <input type="hidden" name="request_id" value="{{ row.id }}">
+        {% if slot.open %}<button name="action" value="approved">Approve</button>{% else %}<span>Shift full</span>{% endif %}
+        <button class="secondary" name="action" value="rejected">Decline</button>
+      </form>
+      {% if row.owner %}
+      <form method="post">{{ token() }}
+        <input type="hidden" name="request_id" value="{{ row.id }}">
+        {{ alternative(row, true) }}
+        <button class="secondary" name="action" value="propose">{{ 'Edit Proposal' if row.proposed_shift else 'Send Proposal' }}</button>
+      </form>
+      {% endif %}
+      {% elif view == 'volunteer' %}
+      {% if row.proposed_shift %}
+        {% set proposed = slots.get(row.proposed_shift) %}
+        {% if proposed %}<p>Proposed: {{ proposed.label }} · {{ proposed.date }} · {{ proposed.start }}–{{ proposed.end }} ET</p>{% endif %}
+        <form method="post">{{ token() }}
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <input type="hidden" name="shift" value="{{ row.proposed_shift }}">
+          <button name="action" value="accept">Accept</button><button class="secondary" name="action" value="decline">Decline</button>
+        </form>
+      {% endif %}
+      {% if row.status in ('pending', 'approved') %}
+      <form method="post">{{ token() }}
+        <input type="hidden" name="request_id" value="{{ row.id }}">
+        <button class="secondary" name="action" value="withdraw">Withdraw</button>
+      </form>
+      {% endif %}
+      {% if row.status == 'pending' %}
+      <form method="post">{{ token() }}
+        <input type="hidden" name="request_id" value="{{ row.id }}">
+        {{ alternative(row) }}
+        <button class="secondary" name="action" value="edit">Edit</button>
+      </form>
+      {% endif %}
+      {% if row.history %}
+        <details><summary>Proposal and request changes</summary>
+          <ol>{% for event in row.history %}<li>{{ event.action }}{% if event.label %} · {{ event.label }}{% endif %} · {{ event.changed_at }} UTC</li>{% endfor %}</ol>
+        </details>
+      {% endif %}
+      {% if row.replacement %}<p>Replaced by request #{{ row.replacement }}.</p>{% endif %}
+      {% endif %}
+    </article>
+  {% else %}
+    <p>No requests yet.</p>
+  {% endfor %}
+</section>
+{% endblock %}

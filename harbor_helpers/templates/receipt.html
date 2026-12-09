@@ -8,11 +8,12 @@
         'approved': 'The coordinator confirmed your request. You have a place on this shift.',
         'rejected': 'The coordinator declined your request. No place was reserved, and this request is closed.'
       } %}
+      {% set current_status = 'Withdrawn' if row.withdrawn else status_labels[row.status] %}
       <h1>Request #{{ row.id }}</h1>
       <section class="card" aria-labelledby="receipt-status">
         <h2 id="receipt-status">Current status</h2>
-        <p><strong class="status {{ row.status }}">{{ status_labels[row.status] }}</strong></p>
-        <p>{{ explanations[row.status] }}</p>
+        <p><strong class="status {{ row.status }}">{{ current_status }}</strong></p>
+        <p>{{ 'This request is closed.' if row.withdrawn else explanations[row.status] }}</p>
         <dl class="receipt-details">
           <div><dt>Volunteer label</dt><dd>{{ row.volunteer_label }}</dd></div>
           <div><dt>Selected shift</dt><dd>{{ row.shift_label }}</dd></div>
@@ -30,7 +31,7 @@
               <strong>Decision · Next</strong>
               <p>Confirmed or Declined.</p>
             {% else %}
-              <strong>{{ status_labels[row.status] }} · Current</strong>
+              <strong>{{ current_status }} · Current</strong>
               <p>Final decision recorded.</p>
             {% endif %}
           </li>
@@ -43,7 +44,7 @@
             {% for event in history %}
               <li>
                 {% if event.from_status %}
-                  {{ status_labels[event.from_status] }} → {{ status_labels[event.to_status] }}
+                  {{ status_labels[event.from_status] }} → {{ 'Withdrawn' if row.withdrawn and loop.last else status_labels[event.to_status] }}
                 {% else %}
                   Request submitted · {{ status_labels[event.to_status] }}
                 {% endif %}
@@ -55,6 +56,18 @@
           <p>No status events are recorded for this request yet.</p>
         {% endif %}
       </section>
+      {% if row.planning_history %}
+      <section class="card" aria-labelledby="receipt-planning">
+        <h2 id="receipt-planning">Proposal and request changes</h2>
+        <ol class="receipt-events" role="list">
+          {% for event in row.planning_history %}
+            <li>{{ event.action }}{% if event.label %} · {{ event.label }}{% endif %}
+                <time datetime="{{ event.changed_at | replace(' ', 'T') }}Z">{{ event.changed_at }} UTC</time></li>
+          {% endfor %}
+        </ol>
+        {% if row.replacement %}<p><a href="{{ url_for('volunteer.receipt', request_id=row.replacement) }}">View replacement request #{{ row.replacement }}</a></p>{% endif %}
+      </section>
+      {% endif %}
     {% else %}
       <h1>Request not found</h1>
       <div class="card">

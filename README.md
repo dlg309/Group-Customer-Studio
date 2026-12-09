@@ -39,6 +39,14 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 - **Preview the scheduling branch locally.** Run `python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open [localhost:8000](http://127.0.0.1:8000/). Select a date and time slot, submit, then switch to admin to find the request in the schedule and queue. Use **Show day** on narrow screens. GitHub Pages publishes from main.
 - **Flask application.** Follow the setup below. Volunteers choose a dated shift card. The coordinator schedule reads pending and confirmed requests from SQLite. Choose **Next week** from the seeded starting week to see Tuesday's overlapping Pantry requests in the seeded schedule.
 
+## Scheduling and proposed changes
+
+- Volunteers set available dates and time windows, preferred activities, and a weekly hour goal. The planner picks compatible slots with room, favors slots that need coverage when plans are otherwise comparable, and lets volunteers edit the selection before batch submission.
+- Coordinators set required coverage, capacity, and queue order. The calendar and queue identify requests that would help meet coverage. Overlapping requests for one volunteer and available-place shortages are flagged. The shortlist avoids scheduling that volunteer for simultaneous shifts. When two volunteers report complementary partial availability, the planner suggests a split time for review.
+- A coordinator can propose or edit an alternate shift on a request submitted through the planner. The volunteer can accept, decline, edit a pending request, or withdraw. Accepting creates a linked pending request for the new shift. A coordinator still confirms it, and both records retain their history.
+- The [Pages demo](https://dlg309.github.io/Group-Customer-Studio/) uses a JavaScript planning engine and persistent simulated browser accounts. The local Flask [volunteer planner](http://127.0.0.1:5182/planning/volunteer/) and [coordinator planner](http://127.0.0.1:5182/planning/coordinator/) use Python, the same SQLite request and receipt history, and an additive planning schema that initializes on first use. The local planner recognizes volunteers by browser session. Keep it on loopback.
+- Split points are planning suggestions for the three seeded slots. Negotiation proposes existing slots and does not create new shifts. Availability and the hour goal drive recommendations; a volunteer can choose different slots before submitting. Staffing recommendations are recomputed from the saved preferences and current requests.
+
 ## Run in the VS Code terminal
 
 Use Python 3.11. Run commands from this repository's root. Node.js/npm is needed for the CSS formatting check.
