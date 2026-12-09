@@ -23,6 +23,46 @@ def demo_url():
             thread.join()
 
 
+def test_demo_batch_and_change_proposal(page, demo_url):
+    page.goto(demo_url)
+    sign_in(page, "volunteer")
+    planner = page.get_by_role("heading", name="Plan my week").locator("..")
+    planner.locator('input[name="day"]').first.check()
+    planner.locator('input[name="day"]').last.check()
+    planner.locator('input[name="activity"][value="1"]').check()
+    planner.locator('input[name="activity"][value="3"]').check()
+    page.get_by_role("button", name="Find matching shifts").click()
+    expect(page.locator('#batch-form input[name="shift"]:checked')).to_have_count(2)
+    page.get_by_label("Name for these requests").fill("Sparrow")
+    page.get_by_role("button", name="Submit selected requests").click()
+    expect(page.get_by_role("heading", name="My Requests")).to_be_visible()
+    expect(page.get_by_role("heading", name="Request #5")).to_be_visible()
+    expect(page.get_by_role("heading", name="Request #6")).to_be_visible()
+
+    page.get_by_role("button", name="Switch account").click()
+    sign_in(page, "coordinator")
+    queue = page.get_by_role("region", name="Request queue")
+    item = queue.get_by_role("listitem").filter(has_text="REQUEST #5")
+    item.get_by_label("Alternative shift").select_option("2")
+    item.get_by_role("button", name="Send Proposal").click()
+    expect(item.get_by_role("button", name="Edit Proposal")).to_be_visible()
+    page.get_by_role("button", name="Switch account").click()
+    sign_in(page, "volunteer")
+    page.get_by_role("button", name="My Requests").click()
+    original = page.get_by_role("article").filter(
+        has=page.get_by_role("heading", name="Request #5", exact=True)
+    )
+    original.get_by_role("button", name="Accept", exact=True).click()
+    expect(original.get_by_text("Withdrawn")).to_be_visible()
+    replacement = page.get_by_role("article").filter(
+        has=page.get_by_role("heading", name="Request #7", exact=True)
+    )
+    expect(replacement).to_contain_text("Garden crew")
+    expect(replacement).to_contain_text("Pending review")
+    original.get_by_text("Status history", exact=True).click()
+    expect(original.get_by_text("Accepted proposal · Garden crew")).to_be_visible()
+
+
 def sign_in(page, account):
     page.get_by_role("button", name=f"Autofill demo {account}").click()
     page.get_by_role("button", name="Sign in", exact=True).click()

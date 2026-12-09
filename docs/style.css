@@ -4,6 +4,16 @@
 body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 80% 0%, #123a4d 0%, transparent 32%), #071827; }
 button, input { font: inherit; }
 .account-form { display: grid; gap: .5rem; }
+.planning-panel { margin-block: 1rem 2rem; }
+.planning-panel form + form, .staffing-form + .staffing-form { border-top: 1px solid #315365; margin-top: 1rem; padding-top: 1rem; }
+.planning-fields { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem .9rem; margin-block: .4rem; }
+.planning-fields label, .planner-action label { display: grid; gap: .2rem; }
+.planning-panel .planning-fields input, .planning-panel input[type=number], .staffing-form select, .planner-action select { width: auto; max-width: 100%; padding: .35rem; font: inherit; }
+.planning-choice { display: block; margin-block: .3rem; }
+.planner-action { display: grid; gap: .35rem; margin-block: .65rem; min-width: 0; }
+.planner-action button { justify-self: start; }
+.queue-list .row-actions { min-width: 0; }
+.queue-list .planner-action { flex-basis: 100%; max-width: 100%; }
 .account-form button { justify-self: start; }
 .account-form input[type] { width: 100%; padding: .75rem; border: 1px solid #5f8091; border-radius: .5rem; color: #f3f8f8; background: #09202e; }
 .registration, .demo-credentials { border-top: 1px solid #315365; margin-top: 1rem; padding-top: 1rem; }
