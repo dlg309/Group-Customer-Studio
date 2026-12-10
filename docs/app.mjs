@@ -79,8 +79,8 @@ function shiftName(id) {
   return SHIFTS.find((shift) => shift.id === id)?.label || "Unknown shift";
 }
 
-function displayDate(iso) {
-  return new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+function displayDate(iso, year) {
+  return new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year, timeZone: "UTC" });
 }
 
 function shiftDetails(shift) {
@@ -136,20 +136,33 @@ function timeMarkup(at) {
   return `<time datetime="${date.toISOString()}">${date.toLocaleString()}</time>`;
 }
 
+function requestDateTime(shift) {
+  if (!shift) return "Schedule details unavailable";
+  const date = displayDate(shiftDate(demo, shift.id), "numeric");
+  if (shift.start && shift.end) return `${date} · ${shift.start}–${shift.end} Eastern time`;
+  if (shift.start) return `${date} · Starts at ${shift.start} Eastern time`;
+  if (shift.end) return `${date} · Ends at ${shift.end} Eastern time`;
+  return date;
+}
+
 function requestDetails(item) {
   const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
+  const submitted = item.history[0];
+  const lastEvent = item.history.at(-1);
   return `<dl class="details">
     <div><dt>Volunteer name</dt><dd>${escapeHTML(item.label)}</dd></div>
     <div><dt>Activity</dt><dd>${escapeHTML(shiftName(item.shiftId))}</dd></div>
-    <div><dt>Date and time</dt><dd>${displayDate(shiftDate(demo, shift.id))} · ${shift.start}–${shift.end} Eastern time</dd></div>
-    <div><dt>Submitted</dt><dd>${timeMarkup(item.history[0].at)}</dd></div>
-    <div><dt>Decision date</dt><dd>${item.status === "pending" ? "Awaiting decision" : timeMarkup(item.history.at(-1).at)}</dd></div>
+    <div><dt>Date and time</dt><dd>${requestDateTime(shift)}</dd></div>
+    ${shift?.location ? `<div><dt>Location</dt><dd>${escapeHTML(shift.location)}</dd></div>` : ""}
+    <div><dt>Submitted</dt><dd>${submitted ? timeMarkup(submitted.at) : "Unavailable"}</dd></div>
+    <div><dt>${item.withdrawn ? "Closed" : "Decision date"}</dt><dd>${item.status === "pending" ? "Awaiting decision" : lastEvent ? timeMarkup(lastEvent.at) : "Unavailable"}</dd></div>
   </dl>`;
 }
 
 function requestHistory(item) {
-  return `<ol class="events">${item.history.map((event) => `<li>
-    <strong>${event.label ?? (event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`)}${event.shiftId ? ` · ${escapeHTML(shiftName(event.shiftId))}` : ""}</strong>
+  if (!item.history.length) return "<p>No status events are recorded for this request yet.</p>";
+  return `<ol class="events" role="list">${item.history.map((event) => `<li>
+    <strong>${escapeHTML(event.label ?? (event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`))}${event.shiftId ? ` · ${escapeHTML(shiftName(event.shiftId))}` : ""}</strong>
     ${timeMarkup(event.at)}</li>`).join("")}</ol>`;
 }
 
@@ -271,25 +284,35 @@ function receipt(id) {
   const item = ownRequests(demo, demo.accountEmail).find((row) => row.id === id);
   if (!item) return `<section class="panel"><h1>Request not found</h1><button data-action="back">Back to requests</button></section>`;
   const pending = item.status === "pending" && !item.withdrawn;
+  const proposal = pending && item.proposal;
+  const proposedShift = SHIFTS.find((shift) => shift.id === proposal);
   const outcome = item.withdrawn ? "Withdrawn" : LABELS[item.status];
   const explanation = {
     pending: "Your request is awaiting a coordinator decision. No place is reserved.",
-    approved: "The coordinator confirmed your request. You have a place on this shift.",
-    rejected: "The coordinator declined your request. No place was reserved; this request is closed.",
+    approved: "The coordinator confirmed your request. A place is reserved for you on this shift.",
+    rejected: "The coordinator declined your request. No place is currently reserved.",
   }[item.status];
-  return `${volunteerNav("mine")}<section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1>
-    <p>Follow the stored status of your fictional request.</p></section>
-    <div class="two-column receipt"><section class="panel"><h2>Current status</h2>${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed. No place is currently reserved.</p>' : `${statusBadge(item.status)}<p>${explanation}</p>`}
+  return `${volunteerNav("mine")}<div class="receipt"><section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1></section>
+    <div class="panel receipt-overview"><section aria-labelledby="receipt-status"><h2 id="receipt-status">Current status</h2>
+      ${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed. No place is currently reserved.</p>' : `${statusBadge(item.status)}<p>${explanation}</p>`}
       ${requestDetails(item)}
-      ${item.follows ? `<button type="button" data-action="receipt" data-id="${item.follows}" class="secondary">View replacement request #${item.follows}</button>` : ""}
-      <button class="secondary" data-action="back">Back to requests</button></section>
-      <section class="panel" aria-labelledby="receipt-progress"><h2 id="receipt-progress">Status progression</h2>
+      </section>
+      <section aria-labelledby="receipt-progress"><h2 id="receipt-progress">Status progression</h2>
         <ol class="receipt-steps" role="list">
           <li${pending ? ' aria-current="step"' : ""}>Pending review · ${pending ? "Current" : "Complete"}</li>
           <li${pending ? "" : ' aria-current="step"'}>${pending ? "Decision · Next" : `${outcome} · Current`}</li>
         </ol>${pending ? '<p class="hint">The coordinator can confirm or decline your request.</p>' : ""}
       </section>
-      <section class="panel receipt-history"><h2>Status history</h2>${requestHistory(item)}</section></div>`;
+    </div>
+    ${proposal ? `<section class="panel receipt-proposal" aria-labelledby="receipt-proposal">
+      <h2 id="receipt-proposal">Proposed alternate shift</h2>
+      <p><strong>${escapeHTML(shiftName(proposal))}</strong> · ${requestDateTime(proposedShift)}${proposedShift?.location ? ` · ${escapeHTML(proposedShift.location)}` : ""}</p>
+      <p>Awaiting your response. Review it in My Requests. An accepted proposal creates a new pending request.</p></section>` : ""}
+    <section class="panel receipt-history" aria-labelledby="receipt-history"><h2 id="receipt-history">Status history</h2>${requestHistory(item)}</section>
+    <div class="receipt-actions">
+      ${item.follows ? `<button type="button" data-action="receipt" data-id="${item.follows}" class="secondary">View replacement request #${item.follows}</button>` : ""}
+      <button type="button" class="secondary" data-action="back">Back to requests</button>
+    </div></div>`;
 }
 
 function render() {

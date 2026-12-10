@@ -629,12 +629,21 @@ button:disabled {
   }
 }
 .receipt {
-  max-width: 44rem;
+  max-width: 54rem;
   padding-bottom: 2rem;
   overflow-wrap: anywhere;
 }
-.receipt .card + .card {
+.receipt > .card + .card {
   margin-top: 1rem;
+}
+.receipt-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1rem 1.5rem;
+}
+.receipt-proposal p:last-child {
+  margin-bottom: 0;
 }
 .receipt p + p,
 .receipt .receipt-steps p {
@@ -670,15 +679,35 @@ button:disabled {
   padding: 0.75rem;
   background: #f6f6ef;
   border-inline-start: 0.25rem solid #c6d4c9;
+  border-radius: 0.35rem;
+}
+.receipt-steps li p {
+  margin-bottom: 0;
 }
 .receipt-steps [aria-current="step"] {
   background: #e2efe2;
   border-inline-start-color: #387755;
 }
-.receipt-events li + li {
-  margin-top: 0.65rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid #dbe3d9;
+.receipt-events {
+  padding-inline-start: 0.35rem;
+}
+.receipt-events li {
+  position: relative;
+  padding: 0 0 0.75rem 1rem;
+  border-inline-start: 2px solid #c6d4c9;
+}
+.receipt-events li::before {
+  content: "";
+  position: absolute;
+  top: 0.4rem;
+  inset-inline-start: -0.32rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #387755;
+}
+.receipt-events li:last-child {
+  padding-bottom: 0;
 }
 .receipt-events time {
   display: block;
@@ -692,6 +721,11 @@ button:disabled {
   margin-top: 0.75rem;
   color: #244c42;
   font-weight: 600;
+}
+@media (max-width: 44rem) {
+  .receipt-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 28rem) {
   .receipt-details,

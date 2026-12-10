@@ -1,5 +1,16 @@
 {% extends 'base.html' %}
 {% block title %}{% if row %}Request #{{ row.id }}{% else %}Request not found{% endif %}{% endblock %}
+{% macro schedule_details(details) %}
+  {% if details.schedule %}
+    {{ details.schedule }} Eastern time
+  {% elif details.iso_date or details.date or details.start or details.end %}
+    {{ details.date or details.iso_date or '' }}
+    {% if details.start %} Starts at {{ details.start }} Eastern time.{% endif %}
+    {% if details.end %} Ends at {{ details.end }} Eastern time.{% endif %}
+  {% else %}
+    Schedule details unavailable.
+  {% endif %}
+{% endmacro %}
 {% block content %}
   <div class="receipt">
     {% if row %}
@@ -7,21 +18,25 @@
       {% set reopened = row.status == 'pending' and latest_event and latest_event.to_status == 'pending' and latest_event.from_status in ('approved', 'rejected') %}
       {% set explanations = {
         'pending': 'Your request is awaiting a coordinator decision. No place is reserved.',
-        'approved': 'The coordinator confirmed your request. You have a place on this shift.',
+        'approved': 'The coordinator confirmed your request. A place is reserved for you on this shift.',
         'rejected': 'The coordinator declined your request. No place is currently reserved.'
       } %}
       {% set current_status = 'Withdrawn' if row.withdrawn else status_labels[row.status] %}
+      {% set selected = shift_details.get(row.shift_label, {}) %}
       <h1>Request #{{ row.id }}</h1>
-      <section class="card" aria-labelledby="receipt-status">
+      <div class="card receipt-overview">
+      <section aria-labelledby="receipt-status">
         <h2 id="receipt-status">Current status</h2>
         <p><strong class="status {{ row.status }}">{{ current_status }}</strong></p>
-        <p>{% if row.withdrawn %}This request is closed.{% elif reopened %}The coordinator reopened your request. It is awaiting another decision. No place is currently reserved.{% else %}{{ explanations[row.status] }}{% endif %}</p>
+        <p>{% if row.withdrawn %}This request is closed. No place is currently reserved.{% elif reopened %}The coordinator reopened your request. It is awaiting another decision. No place is currently reserved.{% else %}{{ explanations[row.status] }}{% endif %}</p>
         <dl class="receipt-details">
           <div><dt>Volunteer label</dt><dd>{{ row.volunteer_label }}</dd></div>
           <div><dt>Selected shift</dt><dd>{{ row.shift_label }}</dd></div>
+          <div><dt>Date and time</dt><dd>{{ schedule_details(selected) | trim }}</dd></div>
+          {% if selected.location %}<div><dt>Location</dt><dd>{{ selected.location }}</dd></div>{% endif %}
         </dl>
       </section>
-      <section class="card" aria-labelledby="receipt-progress">
+      <section aria-labelledby="receipt-progress">
         <h2 id="receipt-progress">Status progression</h2>
         <ol class="receipt-steps" role="list">
           <li {% if row.status == 'pending' %}aria-current="step"{% endif %}>
@@ -39,6 +54,15 @@
           </li>
         </ol>
       </section>
+      </div>
+      {% if row.status == 'pending' and not row.withdrawn and row.proposed_shift_label %}
+        {% set proposed = shift_details.get(row.proposed_shift_label, {}) %}
+        <section class="card receipt-proposal" aria-labelledby="receipt-proposal">
+          <h2 id="receipt-proposal">Proposed alternate shift</h2>
+          <p><strong>{{ row.proposed_shift_label }}</strong> · {{ schedule_details(proposed) | trim }}{% if proposed.location %} · {{ proposed.location }}{% endif %}</p>
+          <p>Awaiting your response. Review it in the <a href="{{ url_for('planning.schedule', view='volunteer') }}">volunteer planner</a>. An accepted proposal creates a new pending request.</p>
+        </section>
+      {% endif %}
       <section class="card" aria-labelledby="receipt-history">
         <h2 id="receipt-history">Status history</h2>
         {% if history %}

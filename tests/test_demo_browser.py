@@ -52,6 +52,15 @@ def test_demo_batch_and_change_proposal(page, demo_url):
     original = page.get_by_role("article").filter(
         has=page.get_by_role("heading", name="Request #5", exact=True)
     )
+    original.get_by_role("button", name="View receipt for request #5").click()
+    selected = page.get_by_role("region", name="Current status")
+    proposal = page.get_by_role("region", name="Proposed alternate shift")
+    expect(selected).to_contain_text("Pantry packing")
+    expect(selected).to_contain_text("Harbor pantry")
+    expect(proposal).to_contain_text("Garden crew")
+    expect(proposal).to_contain_text("10:30–12:30 Eastern time")
+    expect(proposal).to_contain_text("Awaiting your response")
+    page.get_by_role("button", name="Back to requests").click()
     original.get_by_role("button", name="Accept", exact=True).click()
     expect(original.get_by_text("Withdrawn")).to_be_visible()
     replacement = page.get_by_role("article").filter(
@@ -64,6 +73,11 @@ def test_demo_batch_and_change_proposal(page, demo_url):
     original.get_by_role("button", name="View receipt for request #5").click()
     steps = page.get_by_role("region", name="Status progression")
     expect(steps.locator('[aria-current="step"]')).to_have_text("Withdrawn · Current")
+    expect(proposal).to_have_count(0)
+    expect(selected).to_contain_text("No place is currently reserved.")
+    expect(page.get_by_role("region", name="Status history")).to_contain_text(
+        "Accepted proposal · Garden crew"
+    )
     page.get_by_role("button", name="View replacement request #7").click()
     expect(steps.locator('[aria-current="step"]')).to_have_text(
         "Pending review · Current"
@@ -167,6 +181,9 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     steps = page.get_by_role("region", name="Status progression")
     expect(steps.locator('[aria-current="step"]')).to_have_text("Confirmed · Current")
     expect(page.locator(".events time")).to_have_count(2)
+    expect(page.get_by_role("region", name="Current status")).to_contain_text(
+        "A place is reserved for you"
+    )
 
     page.get_by_role("button", name="Switch account").click()
     sign_in(page, "volunteer")

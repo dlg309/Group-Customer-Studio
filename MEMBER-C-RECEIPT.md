@@ -124,3 +124,16 @@ Following [Issue #12](https://github.com/dlg309/Group-Customer-Studio/issues/12)
 - [ ] Verify each core stage independently. Check keyboard navigation, phone and desktop layouts, account isolation, existing request actions and stored history.
 
 Optional follow-ups are native print/save as PDF and an Eastern-time calendar export for confirmed active requests. The core stages can merge independently with the existing storage, scheduling and decision rules.
+
+### Issue #16 implementation and verification
+
+- **Dashboard.** My Requests shows full-account counts and combines status and ID/activity filtering. Withdrawn has its own count and filter. Filtering keeps the active input in place and leaves the request cards, controls and history intact. Returning from a receipt restores the matching receipt button when the card is visible.
+- **Receipts.** Both apps show the current stage, reservation status, and available Eastern schedule and location beside the two-stage progression. The timestamped history uses a compact timeline. An active alternate shift appears separately from the selected shift. Flask reads the existing proposal in the same SQLite snapshot as the receipt and retains reopened, withdrawn and replacement history. The public demo continues to use its existing simulated account and scheduling data.
+- **Automated checks.** Before the receipt changes, all 10 Node checks passed for the dashboard checkpoint. The targeted Flask receipt, planning and intake run passed 26 tests. The combined implementation passed 79 non-browser Python tests, all 10 Node tests, Ruff lint and formatting, Prettier for the Flask stylesheets and Git diff checks. A simulated DOM check verified the public receipt markup for proposals, confirmation, withdrawal, replacements, timestamps and account ownership. All Flask tests used temporary databases, and the existing local database checksum matched.
+- **Browser verification.** The targeted dashboard run and full-suite run stopped at Chromium launch with a macOS Mach port permission error. Pytest collected 104 cases, including 25 browser cases that still need a Mac Terminal run. The earlier Issue #12 and PR #15 walkthroughs apply to those releases. No new manual walkthrough or human feedback has been recorded for Issue #16.
+
+To rerun the browser-inclusive suite against this checkout from a regular Mac Terminal:
+
+```sh
+env -u HARBOR_PAGES_TEST_URL .venv/bin/python -m pytest -q
+```

@@ -104,6 +104,13 @@ def test_batch_proposal_response_and_capacity_are_persisted(app, store):
         {"action": "propose", "request_id": "5", "shift": "1"},
     )
     assert "Proposed:" in volunteer.get("/planning/volunteer/").get_data(as_text=True)
+    proposal = volunteer.get("/shifts/requests/5").get_data(as_text=True)
+    assert "Sat, Dec 12 · 9:00 AM – 12:00 PM Eastern time" in proposal
+    assert (
+        "<strong>Pantry packing</strong> · Tue, Dec 15 · 10:00 AM – 1:00 PM Eastern time"
+        in proposal
+    )
+    assert "Awaiting your response" in proposal
     assert "Sparrow" not in stranger.get("/planning/volunteer/").get_data(as_text=True)
     send(
         stranger,
@@ -120,12 +127,20 @@ def test_batch_proposal_response_and_capacity_are_persisted(app, store):
     send(volunteer, "volunteer", {"action": "accept", "request_id": "5", "shift": "1"})
     assert store.receipt(5)["status"] == "rejected"
     assert store.receipt(7)["status"] == "pending"
+    original = volunteer.get("/shifts/requests/5").get_data(as_text=True)
+    assert "Proposed alternate shift" not in original
+    assert "Accepted proposal" in original
+    assert 'href="/shifts/requests/7">View replacement request #7</a>' in original
+    replacement = volunteer.get("/shifts/requests/7").get_data(as_text=True)
+    assert "Pending review · Current" in replacement
+    assert "Harbor Community Pantry" in replacement
     send(coordinator, "coordinator", {"action": "approved", "request_id": "7"})
     assert store.receipt_with_history(7)[1][-1]["to_status"] == "approved"
     send(volunteer, "volunteer", {"action": "withdraw", "request_id": "7"})
     assert store.receipt(7)["status"] == "rejected"
     receipt = volunteer.get("/shifts/requests/7").get_data(as_text=True)
     assert "Withdrawn" in receipt and "Withdrew request" in receipt
+    assert "No place is currently reserved." in receipt
     assert store.dashboard("all")[0][0]["approved"] == 0
     page = volunteer.get("/planning/volunteer/").get_data(as_text=True)
     assert (

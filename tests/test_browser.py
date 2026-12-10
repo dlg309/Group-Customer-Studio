@@ -177,6 +177,9 @@ def test_receipt_layout_and_keyboard_return(page, dashboard_url, store, width):
 
     expect(page.get_by_role("heading", name=f"Request #{request_id}")).to_be_visible()
     expect(page.get_by_text(label, exact=True)).to_be_visible()
+    status = page.get_by_role("region", name="Current status")
+    expect(status).to_contain_text("Sun, Dec 13 · 1:00 PM – 4:00 PM Eastern time")
+    expect(status).to_contain_text("Harbor Donation Center")
     steps = page.get_by_role("region", name="Status progression")
     current = steps.locator('[aria-current="step"]')
     expect(current).to_contain_text("Pending review · Current")

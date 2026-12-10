@@ -5,13 +5,14 @@ import pytest
 from test_coordinator import form
 
 from harbor_helpers import create_app
+from harbor_helpers.presentation import SHIFT_DETAILS
 
 
 @pytest.mark.parametrize(
     ("status", "explanation", "current_step"),
     [
         ("pending", "No place is reserved", "Pending review"),
-        ("approved", "You have a place", "Confirmed"),
+        ("approved", "A place is reserved for you", "Confirmed"),
         ("rejected", "No place is currently reserved", "Declined"),
     ],
 )
@@ -28,6 +29,8 @@ def test_receipt_shows_saved_request_and_outcome(
     assert f"<h1>Request #{request_id}</h1>" in html
     assert "<dt>Volunteer label</dt><dd>Osprey</dd>" in html
     assert "<dt>Selected shift</dt><dd>Supply sorting</dd>" in html
+    assert "Sun, Dec 13 · 1:00 PM – 4:00 PM Eastern time" in html
+    assert "<dt>Location</dt><dd>Harbor Donation Center</dd>" in html
     assert f'class="status {status}">{current_step}</strong>' in html
     assert explanation in html
     assert html.count('aria-current="step"') == 1
@@ -74,7 +77,7 @@ def test_receipt_tracks_repeated_reopening_and_decisions(app, store, first_outco
     client = app.test_client()
     other_outcome = "rejected" if first_outcome == "approved" else "approved"
     outcomes = {
-        "approved": ("Confirmed", b"You have a place on this shift"),
+        "approved": ("Confirmed", b"A place is reserved for you on this shift"),
         "rejected": ("Declined", b"No place is currently reserved"),
         "pending": ("Pending review", b"awaiting another decision"),
     }
@@ -163,6 +166,17 @@ def test_receipt_without_events_does_not_invent_history(app, store):
     assert b"No status events are recorded" in receipt.data
     assert b"reopened" not in receipt.data
     assert b"<time " not in receipt.data
+
+
+@pytest.mark.parametrize("metadata", [{}, {"location": "Existing location"}])
+def test_receipt_preserves_available_fields_when_schedule_is_missing(
+    app, monkeypatch, metadata
+):
+    monkeypatch.setitem(SHIFT_DETAILS, "Pantry packing", metadata)
+    html = app.test_client().get("/shifts/requests/1").get_data(as_text=True)
+    assert "<dt>Selected shift</dt><dd>Pantry packing</dd>" in html
+    assert "Schedule details unavailable." in html
+    assert ("<dd>Existing location</dd>" in html) == bool(metadata)
 
 
 @pytest.mark.parametrize("request_id", ["999", "-1", "unknown", "9223372036854775808"])
