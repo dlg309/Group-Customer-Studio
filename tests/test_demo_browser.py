@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from os import environ
@@ -25,6 +26,8 @@ def demo_url():
 
 @pytest.mark.parametrize("width", [320, 390, 768, 1280, 1440])
 def test_demo_batch_and_change_proposal(page, demo_url, width):
+    # Wednesday's two demo dates fall in one Monday–Sunday planning week.
+    page.clock.set_fixed_time(datetime(2026, 12, 9, 12, tzinfo=UTC))
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(demo_url)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
