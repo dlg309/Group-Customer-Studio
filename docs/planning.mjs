@@ -61,7 +61,7 @@ export function staffingPlan(slot, requests, slots, preferences = {}, alreadyRec
   const available = pending.filter((row) => !row.proposal && !blocked.some((other) => overlapWith(row, other)));
   if (slot.priority === "newest") available.reverse();
   const shortlist = available.slice(0, Math.min(slot.shortage, slot.open)).map((row) => row.id);
-  return { shortlist, overlaps: conflicts.map((row) => row.id), overflow: Math.max(0, pending.length - slot.open),
+  return { shortlist, overlaps: conflicts.map((row) => row.id), surplus: Math.max(0, slot.capacity - slot.open - slot.coverage), overflow: Math.max(0, pending.length - slot.open),
     split: slot.shortage > shortlist.length ? splitPoint(slot, preferences) : null };
 }
 

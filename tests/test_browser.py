@@ -52,6 +52,44 @@ def test_weekly_calendar_lanes_keyboard_and_persistence(page, dashboard_url, wid
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+@pytest.mark.parametrize("width", [320, 390, 768, 1280, 1440])
+def test_flask_planning_workspace(page, dashboard_url, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    base = dashboard_url.replace("/coordinator/", "/planning/")
+    page.goto(base + "volunteer/")
+    page.locator('input[name="day"]').first.check()
+    expect(page.locator("[data-selection-summary]")).to_have_text("1 selected · 3h")
+    page.get_by_label("Fictional volunteer name").fill("Plover")
+    page.get_by_role("button", name="Submit selected requests").click()
+    expect(page.get_by_text("#5 · Plover")).to_be_visible()
+    page.get_by_role("link", name="Coordinator planner").click()
+    row = page.get_by_role("article", name="Request 5", exact=True)
+    proposal = row.get_by_label("Alternative shift")
+    expect(proposal).to_be_visible()
+    assert proposal.evaluate(
+        "(node) => node.getBoundingClientRect().right <= node.closest('article').getBoundingClientRect().right + 1"
+    )
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    proposal.select_option("3")
+    row.get_by_role("button", name="Send Proposal").click()
+    page.get_by_role("link", name="Volunteer planner").click()
+    row = page.get_by_role("article", name="Request 5", exact=True)
+    expect(row.get_by_text("Original shift", exact=True)).to_be_visible()
+    expect(row.get_by_text("Proposed shift", exact=True)).to_be_visible()
+    row.get_by_role("button", name="Accept", exact=True).click()
+    expect(page.get_by_role("article", name="Request 6", exact=True)).to_contain_text(
+        "Supply sorting"
+    )
+    page.get_by_role("link", name="Coordinator planner").click()
+    page.get_by_role("article", name="Request 6", exact=True).get_by_role(
+        "button", name="Approve"
+    ).click()
+    page.get_by_role("link", name="Volunteer planner").click()
+    expect(page.get_by_role("article", name="Request 6", exact=True)).to_contain_text(
+        "Confirmed"
+    )
+
+
 @pytest.mark.parametrize("width", [390, 768, 1024, 1280])
 def test_review_queue_and_capacity_override(page, dashboard_url, width):
     page.set_viewport_size({"width": width, "height": 844})

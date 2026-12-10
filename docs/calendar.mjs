@@ -69,9 +69,25 @@ export function mountCalendar(root, requests, initialDate, view = {}) {
   const empty = add(root, "p", "No active requests this week.", "hint");
   const details = add(root, "p", "", "week-details");
   details.setAttribute("aria-live", "polite");
+  const inspector = view.inspect ? add(root, "dialog", "", "week-inspector") : null;
+  if (inspector) inspector.setAttribute("aria-label", "Request details");
+  const hint = add(root, "p", "Scroll within the calendar to see all columns.", "week-overflow-hint");
+  function showInspector(request, summary) {
+    if (!inspector) {
+      details.textContent = summary;
+      return;
+    }
+    inspector.replaceChildren();
+    add(inspector, "h2", request.shift);
+    add(inspector, "p", summary);
+    if (request.detail) add(inspector, "p", request.detail);
+    const close = add(inspector, "button", "Close", "secondary");
+    close.addEventListener("click", () => inspector.close());
+    inspector.showModal();
+  }
   function clearDetails() { details.textContent = ""; }
 
-  function draw() {
+  function draw(scroll = 0) {
     const days = Array.from({ length: 7 }, (_, index) => isoAt(monday, week * 7 + index));
     const packed = days.map((day) => packDay(events.filter((item) => item.date === day)));
     range.textContent = format(days[0]) + " – " + format(days[6]) + " · " + days[0].slice(0, 4) + " · Eastern time";
@@ -79,7 +95,6 @@ export function mountCalendar(root, requests, initialDate, view = {}) {
     picker.replaceChildren();
     days.forEach((day, index) => { add(picker, "option", format(day)).value = index; });
     picker.value = mobileDay;
-    frame.scrollLeft = 0;
     grid.replaceChildren();
     const scale = add(grid, "div", "", "week-column week-scale");
     scale.setAttribute("aria-hidden", "true");
@@ -112,15 +127,18 @@ export function mountCalendar(root, requests, initialDate, view = {}) {
         add(button, "strong", request.name);
         add(button, "span", request.shift);
         add(button, "span", request.time);
-        add(button, "span", request.label);
-        button.addEventListener("click", () => { details.textContent = summary; });
+        add(button, "span", view.inspect && request.status === "pending" ? "Pending" : request.label);
+        if (request.recommended) add(button, "span", "Recommended", "week-recommendation");
+        button.addEventListener("click", () => showInspector(request, summary));
       }
     });
+    frame.scrollLeft = scroll;
+    hint.hidden = frame.scrollWidth <= frame.clientWidth;
   }
   previous.type = next.type = "button";
   previous.addEventListener("click", () => { week--; clearDetails(); draw(); });
   next.addEventListener("click", () => { week++; clearDetails(); draw(); });
   picker.addEventListener("change", () => { mobileDay = Number(picker.value); clearDetails(); draw(); });
-  draw();
-  return () => ({ week, mobileDay });
+  draw(view.scrollLeft);
+  return () => ({ week, mobileDay, scrollLeft: frame.scrollLeft });
 }
