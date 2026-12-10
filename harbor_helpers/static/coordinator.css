@@ -733,3 +733,79 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+.receipt-print-only {
+  display: none;
+}
+.receipt-print-button {
+  margin-inline-start: 0.75rem;
+}
+
+@media print {
+  html:has(.receipt-printable),
+  body:has(.receipt-printable) {
+    color-scheme: light;
+    color: #111;
+    background: #fff;
+    font-size: 11pt;
+  }
+  body:has(.receipt-printable)
+    :is(
+      .skip,
+      .mast,
+      .site-footer,
+      .notice,
+      .receipt-back,
+      .receipt-screen-only,
+      .receipt-print-button
+    ) {
+    display: none;
+  }
+  body:has(.receipt-printable) main {
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .receipt-printable {
+    max-width: none;
+    padding: 0;
+  }
+  .receipt-printable .receipt-print-only {
+    display: block;
+  }
+  .receipt-printable .card {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .receipt-printable .receipt-overview {
+    display: block;
+  }
+  .receipt-printable .receipt-overview section + section {
+    margin-top: 1rem;
+  }
+  .receipt-printable :is(p, dt, time, .status, .receipt-steps li) {
+    color: #111;
+  }
+  .receipt-printable :is(.status, .receipt-steps li) {
+    background: none;
+    border-color: #777;
+  }
+  .receipt-printable h1 {
+    font-size: 20pt;
+  }
+  .receipt-printable :is(h1, h2) {
+    break-after: avoid;
+  }
+  .receipt-printable
+    :is(.receipt-details div, .receipt-steps li, .receipt-events li) {
+    break-inside: avoid;
+  }
+  .receipt-printable .receipt-events li::before {
+    background: none;
+    border: 1px solid #555;
+  }
+}

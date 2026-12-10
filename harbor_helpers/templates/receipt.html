@@ -12,7 +12,7 @@
   {% endif %}
 {% endmacro %}
 {% block content %}
-  <div class="receipt">
+  <div class="receipt{% if row %} receipt-printable{% endif %}">
     {% if row %}
       {% set latest_event = history[-1] if history else none %}
       {% set reopened = row.status == 'pending' and latest_event and latest_event.to_status == 'pending' and latest_event.from_status in ('approved', 'rejected') %}
@@ -23,6 +23,7 @@
       } %}
       {% set current_status = 'Withdrawn' if row.withdrawn else status_labels[row.status] %}
       {% set selected = shift_details.get(row.shift_label, {}) %}
+      <p class="receipt-print-only">Harbor Helpers · Volunteer receipt</p>
       <h1>Request #{{ row.id }}</h1>
       <div class="card receipt-overview">
       <section aria-labelledby="receipt-status">
@@ -60,7 +61,7 @@
         <section class="card receipt-proposal" aria-labelledby="receipt-proposal">
           <h2 id="receipt-proposal">Proposed alternate shift</h2>
           <p><strong>{{ row.proposed_shift_label }}</strong> · {{ schedule_details(proposed) | trim }}{% if proposed.location %} · {{ proposed.location }}{% endif %}</p>
-          <p>Awaiting your response. Review it in the <a href="{{ url_for('planning.schedule', view='volunteer') }}">volunteer planner</a>. An accepted proposal creates a new pending request.</p>
+          <p>Awaiting your response. <span class="receipt-screen-only">Review it in the <a href="{{ url_for('planning.schedule', view='volunteer') }}">volunteer planner</a>. </span>An accepted proposal creates a new pending request.</p>
         </section>
       {% endif %}
       <section class="card" aria-labelledby="receipt-history">
@@ -91,9 +92,12 @@
                 <time datetime="{{ event.changed_at | replace(' ', 'T') }}Z">{{ event.changed_at }} UTC</time></li>
           {% endfor %}
         </ol>
-        {% if row.replacement %}<p><a href="{{ url_for('volunteer.receipt', request_id=row.replacement) }}">View replacement request #{{ row.replacement }}</a></p>{% endif %}
+        {% if row.replacement %}
+          <p class="receipt-screen-only"><a href="{{ url_for('volunteer.receipt', request_id=row.replacement) }}">View replacement request #{{ row.replacement }}</a></p>
+        {% endif %}
       </section>
       {% endif %}
+      {% if row.replacement %}<p class="receipt-print-only">Replacement request #{{ row.replacement }}</p>{% endif %}
     {% else %}
       <h1>Request not found</h1>
       <div class="card">
@@ -101,5 +105,6 @@
       </div>
     {% endif %}
     <a class="receipt-back" href="{{ url_for('volunteer.shifts') }}">Back to request a shift</a>
+    {% if row %}<button type="button" class="receipt-print-button" data-print-receipt>Print / Save as PDF</button>{% endif %}
   </div>
 {% endblock %}

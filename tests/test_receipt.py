@@ -33,6 +33,7 @@ def test_receipt_shows_saved_request_and_outcome(
     assert "<dt>Location</dt><dd>Harbor Donation Center</dd>" in html
     assert f'class="status {status}">{current_step}</strong>' in html
     assert explanation in html
+    assert "Print / Save as PDF" in html
     assert html.count('aria-current="step"') == 1
     assert f"{current_step} · Current" in html
     assert ("Confirmed or Declined." in html) == (status == "pending")

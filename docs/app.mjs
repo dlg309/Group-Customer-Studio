@@ -293,7 +293,7 @@ function receipt(id) {
     approved: "The coordinator confirmed your request. A place is reserved for you on this shift.",
     rejected: "The coordinator declined your request. No place is currently reserved.",
   }[item.status];
-  return `${volunteerNav("mine")}<div class="receipt"><section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1></section>
+  return `${volunteerNav("mine")}<div class="receipt receipt-printable"><section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1></section>
     <div class="panel receipt-overview"><section aria-labelledby="receipt-status"><h2 id="receipt-status">Current status</h2>
       ${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed. No place is currently reserved.</p>' : `${statusBadge(item.status)}<p>${explanation}</p>`}
       ${requestDetails(item)}
@@ -308,11 +308,13 @@ function receipt(id) {
     ${proposal ? `<section class="panel receipt-proposal" aria-labelledby="receipt-proposal">
       <h2 id="receipt-proposal">Proposed alternate shift</h2>
       <p><strong>${escapeHTML(shiftName(proposal))}</strong> · ${requestDateTime(proposedShift)}${proposedShift?.location ? ` · ${escapeHTML(proposedShift.location)}` : ""}</p>
-      <p>Awaiting your response. Review it in My Requests. An accepted proposal creates a new pending request.</p></section>` : ""}
+      <p>Awaiting your response. <span class="receipt-screen-only">Review it in My Requests. </span>An accepted proposal creates a new pending request.</p></section>` : ""}
     <section class="panel receipt-history" aria-labelledby="receipt-history"><h2 id="receipt-history">Status history</h2>${requestHistory(item)}</section>
+    ${item.follows ? `<p class="receipt-print-only">Replacement request #${item.follows}</p>` : ""}
     <div class="receipt-actions">
       ${item.follows ? `<button type="button" data-action="receipt" data-id="${item.follows}" class="secondary">View replacement request #${item.follows}</button>` : ""}
       <button type="button" class="secondary" data-action="back">Back to requests</button>
+      <button type="button" class="secondary" data-action="print-receipt">Print / Save as PDF</button>
     </div></div>`;
 }
 
@@ -381,6 +383,9 @@ app.addEventListener("click", async (event) => {
     } else if (action === "decide") {
       await changeDemo((latest) => decideWithProposal(latest, Number(button.dataset.id), button.dataset.target, Date.now()));
       message(`Request #${button.dataset.id} ${LABELS[button.dataset.target].toLowerCase()}.`);
+    } else if (action === "print-receipt" && screen === "receipt") {
+      window.print();
+      return;
     } else if (action === "receipt" && demo.role === "customer") {
       currentReceipt = Number(button.dataset.id);
       screen = "receipt";

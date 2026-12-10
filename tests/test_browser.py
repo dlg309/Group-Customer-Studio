@@ -19,6 +19,43 @@ def dashboard_url(app):
         server.server_close()
 
 
+def test_flask_receipt_print(page, dashboard_url, store):
+    request_id = store.submit("Osprey", 3)
+    for _ in range(24):
+        store.transition(request_id, "approved")
+        store.transition(request_id, "pending")
+    store.transition(request_id, "approved")
+    page.goto(urljoin(dashboard_url, f"/shifts/requests/{request_id}"))
+    print_button = page.get_by_role("button", name="Print / Save as PDF")
+    page.evaluate(
+        "window.print = () => document.body.setAttribute('data-printed', 'yes')"
+    )
+    print_button.press("Enter")
+    expect(page.locator("body")).to_have_attribute("data-printed", "yes")
+
+    page.emulate_media(media="print")
+    expect(print_button).to_be_hidden()
+    expect(page.get_by_role("navigation", name="Main navigation")).to_be_hidden()
+    expect(page.get_by_role("link", name="Back to request a shift")).to_be_hidden()
+    expect(page.get_by_role("heading", name=f"Request #{request_id}")).to_be_visible()
+    status = page.get_by_role("region", name="Current status")
+    for detail in (
+        "Osprey",
+        "Supply sorting",
+        "Harbor Donation Center",
+        "Eastern time",
+        "A place is reserved",
+    ):
+        expect(status).to_contain_text(detail)
+    expect(page.get_by_role("region", name="Status progression")).to_be_visible()
+    history = page.get_by_role("region", name="Status history")
+    expect(history.locator("time")).to_have_count(50)
+    expect(history.get_by_role("listitem").last).to_contain_text(
+        "Pending review → Confirmed"
+    )
+    assert page.pdf(format="Letter").count(b"/Type /Page\n") > 1
+
+
 @pytest.mark.parametrize("width", [390, 1280])
 def test_weekly_calendar_lanes_keyboard_and_persistence(page, dashboard_url, width):
     page.set_viewport_size({"width": width, "height": 844})

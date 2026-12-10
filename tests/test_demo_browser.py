@@ -95,6 +95,37 @@ def request_slot(page, name, shift):
     page.get_by_role("button", name="Submit request").click()
 
 
+def test_public_receipt_print(page, demo_url):
+    page.goto(demo_url)
+    sign_in(page, "volunteer")
+    request_slot(page, "Osprey", "Pantry packing")
+    print_button = page.get_by_role("button", name="Print / Save as PDF")
+    page.evaluate(
+        "window.print = () => document.body.setAttribute('data-printed', 'yes')"
+    )
+    print_button.press("Enter")
+    expect(page.locator("body")).to_have_attribute("data-printed", "yes")
+
+    page.emulate_media(media="print")
+    expect(print_button).to_be_hidden()
+    expect(page.get_by_role("button", name="Back to requests")).to_be_hidden()
+    expect(page.get_by_role("navigation", name="Volunteer navigation")).to_be_hidden()
+    expect(page.get_by_role("heading", name="Request #5", exact=True)).to_be_visible()
+    status = page.get_by_role("region", name="Current status")
+    for detail in (
+        "Osprey",
+        "Pantry packing",
+        "Harbor pantry",
+        "Eastern time",
+        "No place is reserved",
+    ):
+        expect(status).to_contain_text(detail)
+    expect(page.get_by_role("region", name="Status progression")).to_be_visible()
+    expect(
+        page.get_by_role("region", name="Status history").locator("time")
+    ).to_be_visible()
+
+
 @pytest.mark.parametrize("width", [390, 1280])
 def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     page.set_viewport_size({"width": width, "height": 900})

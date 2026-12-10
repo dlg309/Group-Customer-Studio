@@ -141,6 +141,13 @@ I approved the dashboard and receipt changes after these fixes and retests:
 - **Full suite on my Mac.** 104 pytest cases passed in 28.57 seconds with one existing deprecation warning, including all 25 Playwright browser cases.
 - **My local demo walkthrough.** I manually verified volunteer submission, My Requests, the summary counters, search and filters, receipt layout, coordinator confirmation, the updated recorded history, and mobile presentation. Everything worked as expected.
 
+### Receipt printing verification
+
+Both applications open the browser's native dialog with **Print / Save as PDF**. The receipt print styles keep request and schedule details, status and reservation explanations, progression, recorded history, and any proposal or replacement information. They hide site navigation and interactive controls.
+
+- **My Mac Terminal.** Both focused printing browser tests passed in 2.04 seconds, with 25 deselected cases and one existing deprecation warning. The Flask case creates 50 history events in a temporary SQLite database, checks the final recorded transition in print media, and verifies that Chromium generates more than one Letter-size PDF page.
+- **My PDF review.** I saved and reviewed a confirmed public demo receipt for request #5, fictional volunteer John, Pantry packing, and a pending Flask receipt for request #11, fictional volunteer Tom, Garden crew. Both showed the available shift details, reservation explanation, progression and history. Navigation and interactive controls were absent from both PDFs.
+
 To rerun the browser-inclusive suite against this checkout from a regular Mac Terminal:
 
 ```sh
