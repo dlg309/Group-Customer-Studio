@@ -99,8 +99,8 @@ def test_flask_planning_workspace(page, dashboard_url, width):
     page.goto(base + "volunteer/")
     page.locator('input[name="day"]').first.check()
     expect(page.locator("[data-selection-summary]")).to_have_text("1 selected · 3h")
-    page.get_by_label("Fictional volunteer name").fill("Plover")
-    page.get_by_role("button", name="Submit selected requests").click()
+    page.get_by_label("Full name").fill("Plover")
+    page.get_by_role("button", name="Request selected shifts").click()
     expect(page.get_by_text("#5 · Plover")).to_be_visible()
     page.get_by_role("link", name="Coordinator planner").click()
     row = page.get_by_role("article", name="Request 5", exact=True)
@@ -116,7 +116,7 @@ def test_flask_planning_workspace(page, dashboard_url, width):
     row = page.get_by_role("article", name="Request 5", exact=True)
     expect(row.get_by_text("Original shift", exact=True)).to_be_visible()
     expect(row.get_by_text("Proposed shift", exact=True)).to_be_visible()
-    row.get_by_role("button", name="Accept", exact=True).click()
+    row.get_by_role("button", name="That works for me", exact=True).click()
     expect(page.get_by_role("article", name="Request 6", exact=True)).to_contain_text(
         "Supply sorting"
     )
@@ -126,7 +126,7 @@ def test_flask_planning_workspace(page, dashboard_url, width):
     ).click()
     page.get_by_role("link", name="Volunteer planner").click()
     expect(page.get_by_role("article", name="Request 6", exact=True)).to_contain_text(
-        "Confirmed"
+        "You're confirmed!"
     )
 
 

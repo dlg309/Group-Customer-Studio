@@ -9,7 +9,13 @@ from .coordinator import coordinator
 from .demo import initialize_demo, polish_samples
 from .forms import csrf_token
 from .planning_routes import planning
-from .presentation import SHIFT_DETAILS, exact_utc, relative_time, schedule_order
+from .presentation import (
+    SHIFT_DETAILS,
+    clock12,
+    exact_utc,
+    relative_time,
+    schedule_order,
+)
 from .store import STATUS_LABELS, CoordinatorStore
 from .volunteer import volunteer
 
@@ -33,7 +39,10 @@ def create_app(config=None, *, store=None):
         csrf_token=csrf_token, status_labels=STATUS_LABELS, shift_details=SHIFT_DETAILS
     )
     app.jinja_env.filters.update(
-        relative_time=relative_time, exact_utc=exact_utc, schedule_order=schedule_order
+        relative_time=relative_time,
+        exact_utc=exact_utc,
+        schedule_order=schedule_order,
+        clock12=clock12,
     )
 
     @app.get("/calendar-assets/<path:name>")

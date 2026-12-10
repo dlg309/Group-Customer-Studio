@@ -1,9 +1,9 @@
-import { SHIFTS, LABELS, decide, freshDemo, openPlaces, queueMetrics, resumeDemo, scheduleConflict, shiftDate, submitRequest } from "./demo.mjs";
+import { SHIFTS, LABELS, decide, freshDemo, openPlaces, queueMetrics, resumeDemo, scheduleConflict, shiftDate } from "./demo.mjs";
 
 import { addVolunteer, authenticate, demoAccount, DEMO_ACCOUNTS, ownRequests, volunteerRegistration } from "./accounts.mjs";
 import { decideWithProposal, requestChange, staffingSettings, submitBatch } from "./negotiation.mjs";
 import { getStaffing, proposalForm, readPreferences, recommendationRows, requestControls, selectionSummary, staffingUI, volunteerPlanner } from "./planning-ui.mjs";
-import { mountCalendar } from "./calendar.mjs";
+import { displayTime, mountCalendar } from "./calendar.mjs";
 import { matchesRequest, requestStatus, summarizeRequests } from "./request-view.mjs";
 import { confirmedShift, scheduleSummary } from "./schedule-summary.mjs";
 import { calendarFile, downloadCalendar } from "./calendar-download.mjs";
@@ -90,11 +90,13 @@ function displayDate(iso, year) {
 
 function shiftDetails(shift) {
   const date = displayDate(shiftDate(demo, shift.id));
-  return `${date} · ${shift.start}–${shift.end} · ${shift.location} · ${shift.requirements}`;
+  return `${date} · ${displayTime(shift.start)}–${displayTime(shift.end)} · ${shift.location} · ${shift.requirements}`;
 }
 
-function statusBadge(status) {
-  return `<span class="status ${status}">${LABELS[status]}</span>`;
+const volunteerStatus = { pending: "Waiting for approval", approved: "You're confirmed!", rejected: "Your request wasn’t approved" };
+
+function statusBadge(status, proposal = false) {
+  return `<span class="status ${status}">${demo.role === "customer" ? proposal ? "A different time is available" : volunteerStatus[status] : LABELS[status]}</span>`;
 }
 
 function home() {
@@ -147,7 +149,7 @@ function timeMarkup(at) {
 function requestDateTime(shift) {
   if (!shift) return "Schedule details unavailable";
   const date = displayDate(shiftDate(demo, shift.id), "numeric");
-  if (shift.start && shift.end) return `${date} · ${shift.start}–${shift.end} Eastern time`;
+  if (shift.start && shift.end) return `${date} · ${displayTime(shift.start)}–${displayTime(shift.end)} Eastern time`;
   if (shift.start) return `${date} · Starts at ${shift.start} Eastern time`;
   if (shift.end) return `${date} · Ends at ${shift.end} Eastern time`;
   return date;
@@ -192,7 +194,7 @@ function myRequests() {
       <button type="button" class="secondary small" data-action="clear-requests">Clear filters</button></div>
     <div class="request-records">${own.map((item) => `<article class="panel" data-request-id="${item.id}">
       <header class="request-card-heading"><h2>Request #${item.id}</h2>
-      ${requestStatus(item) === "withdrawn" ? '<span class="status rejected">Withdrawn</span>' : statusBadge(item.status)}</header>
+      ${requestStatus(item) === "withdrawn" ? '<span class="status rejected">Withdrawn</span>' : statusBadge(item.status, item.proposal)}</header>
       ${requestDetails(item)}
       <button type="button" class="secondary small" data-action="receipt" data-id="${item.id}">View receipt for request #${item.id}</button>
       <div class="request-card-actions">${requestControls(demo, item)}
@@ -220,7 +222,7 @@ function notifications() {
   return `${volunteerNav("notifications")}<header class="page-heading"><h1>Notifications</h1></header>
     ${updates.length ? `<div class="request-records">${updates.map((item) => `<article class="panel">
       <h2>Request #${item.id} · ${shiftName(item.shiftId)}</h2>
-      ${item.proposal ? `<p>Schedule change awaiting your response.</p>${requestControls(demo, item)}`
+      ${item.proposal ? `<p>A different time is available.</p>${requestControls(demo, item)}`
         : `<p>${item.history.at(-1).label || LABELS[item.status]} · ${timeMarkup(item.history.at(-1).at)}</p>`}
       <button data-action="receipt" data-id="${item.id}" class="secondary small">View receipt for request #${item.id}</button>
     </article>`).join("")}</div>` : '<p class="empty">You have no request updates yet.</p>'}`;
@@ -275,22 +277,10 @@ function capacityCards() {
 }
 
 function customer() {
-  const dates = [...new Set(SHIFTS.map((shift) => shiftDate(demo, shift.id)))].sort();
   const account = demoAccount(demo, demo.accountEmail);
-  return `${volunteerNav("schedule")}<section class="page-heading"><div class="eyebrow">VOLUNTEER VIEW</div><h1>Request a shift</h1>
-    <p>Choose where you’d like to help. A coordinator will review your request.</p></section>
-    ${volunteerPlanner(demo, escapeHTML)}
-    <section class="panel volunteer-intake-panel" aria-labelledby="request-title">
-      <h2 id="request-title">Request one shift</h2><form id="request-form" class="account-form">
-      <label class="field-label" for="shift-date">Volunteer date</label>
-      <select id="shift-date" name="date">${dates.map((date) => `<option value="${date}">${displayDate(date)}</option>`).join("")}</select>
-      <fieldset><legend>Choose a time slot</legend><p class="hint">Eastern time. A pending request reserves no place. Full shifts can still receive requests.</p>
-      <div class="shift-options">${SHIFTS.map((shift) => `<label class="shift-option" data-date="${shiftDate(demo, shift.id)}"><input type="radio" name="shift" value="${shift.id}" required>
-        <span><strong>${shift.label}</strong><small>${escapeHTML(shiftDetails(shift))}</small><small>${openPlaces(demo, shift.id)} of ${demo.staffing?.[shift.id]?.capacity ?? shift.capacity} places open</small></span></label>`).join("")}</div></fieldset>
-      <label class="field-label" for="volunteer">Fictional volunteer label</label>
-      <input id="volunteer" name="label" maxlength="40" required autocomplete="off" placeholder="e.g. Sparrow" value="${account.salt ? escapeHTML(account.name) : ""}">
-      <p class="hint">Use an invented label with 1–40 characters.</p><p id="conflict-hint" class="warning-badge" hidden></p><button type="submit">Submit request</button>
-      </form></section>`;
+  return `${volunteerNav("schedule")}<section class="page-heading"><h1>Find a shift</h1>
+    <p>Tell us when you’re free, then choose where you’d like to help.</p></section>
+    ${volunteerPlanner(demo, account.name, escapeHTML)}`;
 }
 
 function admin() {
@@ -359,7 +349,7 @@ function receipt(id) {
   }[item.status];
   return `${volunteerNav("mine")}<div class="receipt receipt-printable"><section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1></section>
     <div class="panel receipt-overview"><section aria-labelledby="receipt-status"><h2 id="receipt-status">Current status</h2>
-      ${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed. No place is currently reserved.</p>' : `${statusBadge(item.status)}<p>${explanation}</p>`}
+      ${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed. No place is currently reserved.</p>' : `${statusBadge(item.status, proposal)}<p>${explanation}</p>`}
       ${requestDetails(item)}
       </section>
       <section aria-labelledby="receipt-progress"><h2 id="receipt-progress">Status progression</h2>
@@ -393,9 +383,15 @@ function render() {
     const disclosures = [...app.querySelectorAll("details[id]")].map((detail) => [detail.id, detail.open]);
     app.innerHTML = admin();
     for (const [id, open] of disclosures) document.getElementById(id).open = open;
-    const [, plans] = getStaffing(demo);
+    const [slots, plans] = getStaffing(demo);
     calendarView = mountCalendar(document.querySelector("#weekly-calendar"), calendarEntries(demo.requests, plans),
-      shiftDate(demo, SHIFTS[0].id), { ...previousCalendar, inspect: true });
+      shiftDate(demo, SHIFTS[0].id), { ...previousCalendar, inspect: true, requestsLink: "#requests",
+        windows: slots.filter((slot) => slot.open || slot.shortage).map((slot) => ({
+          ...slot, window: true, shift: slot.label,
+          label: slot.shortage ? `${slot.shortage} still needed` : `${slot.open} open`,
+          detail: `${slot.open} open places · ${slot.shortage} needed to meet the staffing goal.`,
+        })),
+      });
   }
   else if (screen === "receipt") app.innerHTML = receipt(currentReceipt);
   else if (screen === "mine") {
@@ -412,7 +408,6 @@ function render() {
   }
   else {
     app.innerHTML = customer();
-    showDateSlots();
     selectionSummary(document.querySelector("#batch-form"), demo);
   }
   app.querySelector("h1")?.setAttribute("tabindex", "-1");
@@ -511,52 +506,32 @@ app.addEventListener("change", (event) => {
     sort = event.target.value;
     render();
   }
-  if (event.target.id === "shift-date") {
-    showDateSlots();
-    updateConflictHint();
-  }
-  if (event.target.name === "shift" || event.target.id === "volunteer") updateConflictHint();
 });
-
-function showDateSlots() {
-  const date = document.querySelector("#shift-date").value;
-  for (const option of app.querySelectorAll(".shift-option[data-date]")) {
-    option.hidden = option.dataset.date !== date;
-    const radio = option.querySelector("input");
-    radio.disabled = option.hidden;
-    if (option.hidden) radio.checked = false;
-  }
-}
-
-function updateConflictHint() {
-  const hint = document.querySelector("#conflict-hint");
-  const label = document.querySelector("#volunteer")?.value || "";
-  const shiftId = document.querySelector('input[name="shift"]:checked')?.value;
-  if (!hint) return;
-  const conflict = scheduleConflict(demo, label, shiftId);
-  hint.hidden = !conflict;
-  hint.textContent = conflict ? `Schedule overlap: ${conflict.label} is also ${conflict.start}–${conflict.end}. You can still submit, but review availability.` : "";
-}
 
 app.addEventListener("input", (event) => {
   if (event.target.id === "request-search") {
     requestSearch = event.target.value;
     applyRequestFilters();
   }
-  if (event.target.id === "volunteer") updateConflictHint();
-  if (event.target.form?.id === "preferences-form") {
+  const form = event.target.form;
+  if (form?.id !== "batch-form") return;
+  if (event.target.closest("#preferences-form") && event.target.name !== "label") {
+    const any = form.elements["any-activity"];
+    if (event.target.name === "activity") any.checked = !form.querySelector("[name=activity]:checked");
+    if (event.target === any && any.checked) {
+      for (const activity of form.querySelectorAll("[name=activity]")) activity.checked = false;
+    }
     let preference;
-    try { preference = readPreferences(new FormData(event.target.form)); } catch { preference = null; }
-    document.querySelector("[data-recommendation-rows]").innerHTML = recommendationRows(demo, preference);
-    selectionSummary(document.querySelector("#batch-form"), demo);
+    try { preference = readPreferences(new FormData(form)); } catch { preference = null; }
+    form.querySelector("[data-recommendation-rows]").innerHTML = recommendationRows(demo, preference);
   }
-  if (event.target.form?.id === "batch-form" && event.target.name === "shift") selectionSummary(event.target.form, demo);
+  selectionSummary(form, demo);
 });
 
 app.addEventListener("submit", async (event) => {
   const formId = event.target.id;
   const planAction = event.target.dataset.plan;
-  if (!planAction && !["login-form", "registration-form", "request-form", "preferences-form", "batch-form"].includes(formId)) return;
+  if (!planAction && !["login-form", "registration-form", "batch-form"].includes(formId)) return;
   event.preventDefault();
   const form = new FormData(event.target);
   const submit = event.submitter;
@@ -573,23 +548,15 @@ app.addEventListener("submit", async (event) => {
       signIn(account);
       return;
     }
-    if (formId === "preferences-form") {
-      const preferences = readPreferences(form);
-      await changeDemo((latest) => ({
-        ...latest, preferences: { ...latest.preferences, [latest.accountEmail]: preferences },
-      }));
-      message("Schedule recommendations updated.");
-      render();
-      document.querySelector("#batch-form h3")?.focus();
-      return;
-    }
     if (formId === "batch-form") {
-      const preference = readPreferences(new FormData(document.querySelector("#preferences-form")));
+      const preference = readPreferences(form);
+      const shifts = form.getAll("shift").map(Number);
       await changeDemo((latest) => submitBatch({
         ...latest, preferences: { ...latest.preferences, [latest.accountEmail]: preference },
-      }, form.get("label"), form.getAll("shift").map(Number), Date.now()));
-      screen = "mine";
-      message("Selected requests submitted for review.");
+      }, form.get("label"), shifts, Date.now()));
+      currentReceipt = demo.nextId - 1;
+      screen = shifts.length === 1 ? "receipt" : "mine";
+      message("Request sent. We’ll let you know here when a coordinator responds.");
       render();
       app.querySelector("h1")?.focus();
       return;
@@ -603,10 +570,6 @@ app.addEventListener("submit", async (event) => {
       render();
       return;
     }
-    await changeDemo((latest) => submitRequest(latest, form.get("label") || "", form.get("shift"), Date.now(), form.get("date")));
-    currentReceipt = demo.nextId - 1;
-    screen = "receipt";
-    message(`Request #${currentReceipt} submitted. It is pending review.`);
   } catch (error) {
     message(error.message, true);
     return;

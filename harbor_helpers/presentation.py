@@ -33,6 +33,11 @@ SHIFT_DETAILS = {
 }
 
 
+def clock12(value):
+    hours, minutes = map(int, value.split(":"))
+    return f"{hours % 12 or 12}:{minutes:02d} {'AM' if hours < 12 else 'PM'}"
+
+
 def utc_datetime(value):
     if not value:
         return None

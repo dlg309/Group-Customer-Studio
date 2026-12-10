@@ -38,11 +38,18 @@ function add(parent, tag, value, className) {
   return element;
 }
 
+export function displayTime(value) {
+  const total = typeof value === "number" ? value : minutes(value);
+  const hours = Math.floor(total / 60);
+  const remainder = total % 60;
+  return (hours % 12 || 12) + ":" + String(remainder).padStart(2, "0") + (hours < 12 ? " AM" : " PM");
+}
+
 export function mountCalendar(root, requests, initialDate, view = {}) {
   if (!root || !initialDate) return;
-  const events = requests.filter((item) => item.status !== "rejected").map((item) => ({
+  const events = [...requests.filter((item) => item.status !== "rejected"), ...(view.windows ?? [])].map((item) => ({
     ...item, start: minutes(item.start), end: minutes(item.end),
-    time: item.start + "–" + item.end,
+    time: displayTime(item.start) + "–" + displayTime(item.end),
   }));
   const initial = dateAt(initialDate);
   const monday = dateAt(isoAt(initial, -((initial.getUTCDay() + 6) % 7)));
@@ -80,6 +87,11 @@ export function mountCalendar(root, requests, initialDate, view = {}) {
     inspector.replaceChildren();
     add(inspector, "h2", request.shift);
     add(inspector, "p", summary);
+    if (!request.window && view.requestsLink) {
+      const queue = add(inspector, "a", "Go to requests", "workspace-button secondary");
+      queue.href = view.requestsLink;
+      queue.addEventListener("click", () => inspector.close());
+    }
     if (request.detail) add(inspector, "p", request.detail);
     const close = add(inspector, "button", "Close", "secondary");
     close.addEventListener("click", () => inspector.close());
@@ -101,10 +113,10 @@ export function mountCalendar(root, requests, initialDate, view = {}) {
     add(scale, "div", "Time", "week-heading");
     const hours = add(scale, "div", "", "week-hours");
     for (let time = start; time < end; time += 60) {
-      add(hours, "div", String(time / 60).padStart(2, "0") + ":00");
+      add(hours, "div", displayTime(time));
     }
     const widths = packed.map((items) => Math.max(92, ...items.map(({ lanes }) => lanes * 96)));
-    grid.style.setProperty("--week-columns", "3.5rem " + widths.map((width) => "minmax(" + width + "px, 1fr)").join(" "));
+    grid.style.setProperty("--week-columns", "4.25rem " + widths.map((width) => "minmax(" + width + "px, 1fr)").join(" "));
     grid.style.setProperty("--day-width", widths[mobileDay] + "px");
     grid.style.setProperty("--hour-count", (end - start) / 60);
     days.forEach((day, index) => {
@@ -116,18 +128,20 @@ export function mountCalendar(root, requests, initialDate, view = {}) {
       for (const { request, lane, lanes } of packed[index]) {
         const button = add(timeline, "button", "", "week-event");
         button.type = "button";
-        button.dataset.requestId = request.id;
+        if (!request.window) button.dataset.requestId = request.id;
         button.dataset.color = lane % 4;
-        const summary = format(day) + " · " + request.time + " · " + request.name + " · " + request.shift + " · " + request.label + " · Request #" + request.id;
+        if (request.window) button.dataset.window = "";
+        const summary = [format(day), request.time, request.shift, request.name, request.label,
+          request.window ? "" : "Request #" + request.id].filter(Boolean).join(" · ");
         button.setAttribute("aria-label", summary);
         button.style.insetBlockStart = (request.start - start) / (end - start) * 100 + "%";
         button.style.blockSize = "calc(" + (request.end - request.start) / (end - start) * 100 + "% - 2px)";
         button.style.insetInlineStart = "calc(" + lane / lanes * 100 + "% + 2px)";
         button.style.inlineSize = "calc(" + 100 / lanes + "% - 4px)";
-        add(button, "strong", request.name);
+        add(button, "strong", request.window ? request.label : request.name);
         add(button, "span", request.shift);
         add(button, "span", request.time);
-        add(button, "span", view.inspect && request.status === "pending" ? "Pending" : request.label);
+        if (!request.window) add(button, "span", view.inspect && request.status === "pending" ? "Pending" : request.label);
         if (request.recommended) add(button, "span", "Recommended", "week-recommendation");
         button.addEventListener("click", () => showInspector(request, summary));
       }
