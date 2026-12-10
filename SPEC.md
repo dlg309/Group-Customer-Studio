@@ -316,7 +316,9 @@ Each stretch goal can be deferred independently. Neither is a condition for comp
 - **Receipts.** Cover pending, confirmed, declined, withdrawn, proposals and replacements in the supported flows. In Flask, exercise reopen and subsequent decisions, restart with a temporary SQLite database, verify old or incomplete schedule data, and keep intake success and 404 checks. Check timeline order, timestamps, focus, wrapping and reservation copy.
 - Review and verify Stage 1 and Stage 2 as separate changes, each ready to merge on its own. Prioritize those two stages for the December 10 presentation. Run the relevant Playwright checks, both existing suites (`python -m pytest -q` and `node --test tests/demo.test.mjs`), Ruff, applicable Prettier and `git diff --check` before proposing a merge. If time is short, stop at the last verified stage.
 
-## 9. My Schedule summaries and calendar export — proposed
+## 9. My Schedule summaries and calendar export
+
+Jasdeep approved this specification and the contribution plan before implementation. Schedule summaries and calendar export will be verified as separate stages. Downloaded calendar events are snapshots. Later changes to a request do not update an imported event.
 
 [PR #17](https://github.com/dlg309/Group-Customer-Studio/pull/17) added the public demo's My Schedule view. It uses `ownRequests()`, maps saved requests to the existing shift definitions and dates, and shows pending and confirmed entries on the weekly calendar. Keep that calendar, its week and day navigation, and the existing planning and decision flows. The public demo can read dates, times and locations from the corresponding shift definition. Flask receipts continue to use the visible SQLite receipt data and `SHIFT_DETAILS`. Flask's session-based volunteer planner is a separate surface.
 

@@ -160,10 +160,12 @@ I integrated the volunteer dashboard and receipt changes with main at `42d0cb6`.
 
 The integration passed 80 non-browser pytest cases, 11 Node tests, Ruff, Prettier and Git whitespace checks. Pytest collected 116 cases. The workspace's Chromium launch stopped at a macOS permission error, leaving 36 browser cases to run on a regular Mac Terminal. The earlier two passing print cases and the two reviewed PDFs are pre-integration evidence.
 
+After importing the integration commits, my regular Mac Terminal run passed all 116 pytest cases in 44.26 seconds, including all 36 browser cases, with one existing deprecation warning. This verifies the integrated baseline before My Schedule summaries and calendar exports.
+
 ```sh
 env -u HARBOR_PAGES_TEST_URL .venv/bin/python -m pytest -q
 ```
 
-## Proposed My Schedule and calendar work
+## My Schedule and calendar work
 
-I propose adding account-scoped confirmed and pending counts, confirmed scheduled volunteer hours, and the next confirmed shift to the public My Schedule page. I would then add a single-shift calendar download on eligible receipts and a bulk download of upcoming active confirmed shifts on My Schedule. The [Section 9 plan](SPEC.md#9-my-schedule-summaries-and-calendar-export--proposed) records the ownership rules, Eastern time conversion, eligibility and regression checks. This is a proposal for review. The existing calendar and workflows remain in use.
+I approved the [Section 9 specification](SPEC.md#9-my-schedule-summaries-and-calendar-export) and contribution plan before implementation. The first stage adds account-scoped counts, confirmed scheduled volunteer hours, and the next confirmed shift to the public My Schedule page. The second adds a single-shift download on eligible receipts and a bulk download of upcoming active confirmed shifts on My Schedule. The specification records the ownership rules, Eastern time conversion, eligibility and regression checks.
