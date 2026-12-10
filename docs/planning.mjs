@@ -31,7 +31,7 @@ export function recommendations(slots, preference, active) {
   for (const slot of candidates) {
     plans = plans.concat(plans.filter((plan) => plan.every((other) => !overlaps(slot, other))).map((plan) => [...plan, slot]));
   }
-  const goal = preference.goal * 60;
+  const goal = (preference.goal ?? 40) * 60;
   function score(plan) {
     const weekly = new Map();
     for (const slot of [...current, ...plan]) {

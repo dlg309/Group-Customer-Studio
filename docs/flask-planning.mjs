@@ -14,7 +14,13 @@ function updateTotal() {
 
 let revision = 0;
 let timer;
-preferences.addEventListener("input", () => {
+preferences.addEventListener("input", (event) => {
+  if (!event.target.closest("[data-availability]") || event.target.name === "label") return;
+  const any = preferences.elements["any-activity"];
+  if (event.target.name === "activity") any.checked = !preferences.querySelector("[name=activity]:checked");
+  if (event.target === any && any.checked) {
+    for (const activity of preferences.querySelectorAll("[name=activity]")) activity.checked = false;
+  }
   clearTimeout(timer);
   const current = ++revision;
   timer = setTimeout(async () => {
@@ -25,9 +31,11 @@ preferences.addEventListener("input", () => {
       if (!response.ok) {
         for (const pick of picks) {
           pick.checked = false;
-          pick.closest("[data-shift-choice]").querySelector("[data-recommendation]").hidden = true;
+          const choice = pick.closest("[data-shift-choice]");
+          choice.hidden = true;
+          choice.querySelector("[data-recommendation]").hidden = true;
         }
-        message.textContent = "Choose a day, valid hours, and a weekly goal to see matches.";
+        message.textContent = "Choose dates and valid start and end times.";
       } else {
         const { suggested, compatible } = await response.json();
         if (current !== revision) return;
@@ -38,18 +46,13 @@ preferences.addEventListener("input", () => {
           pick.checked = suggested.includes(id);
           choice.querySelector("[data-recommendation]").hidden = !pick.checked;
         }
-        message.textContent = suggested.length ? "Adjust the suggested selection before submitting." : "No open shifts match all preferences.";
+        message.textContent = suggested.length ? "Check the shifts you’d like to request." : "No open shifts match all preferences.";
       }
       updateTotal();
     } catch {
-      if (current === revision) message.textContent = "Live preview is unavailable. Use Find matching shifts to refresh.";
+      if (current === revision) message.textContent = "We couldn’t refresh the shifts. Try changing a time again.";
     }
   }, 180);
-});
-results.addEventListener("formdata", (event) => {
-  const availability = new FormData(preferences);
-  if (!availability.has("day") && !availability.has("extra-day")) return;
-  for (const [name, value] of availability) if (name !== "csrf") event.formData.append(name, value);
 });
 results.addEventListener("input", updateTotal);
 updateTotal();

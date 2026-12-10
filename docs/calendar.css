@@ -20,6 +20,8 @@
 }
 .week-hours > div { block-size: 3rem; padding: .2rem; font-size: .78rem; }
 .week-overflow-hint { margin: .4rem 0 0; font-size: .78rem; color: var(--muted, inherit); }
+.week-calendar .week-event[data-window] { border-style: dashed; border-color: var(--forest); background: var(--surface); }
+.week-calendar .week-event[data-window]:hover:not(:disabled) { background: var(--sage); }
 .week-recommendation { font-weight: 700; }
 .week-empty { margin: .4rem; font-size: .78rem; }
 .week-event {
@@ -55,6 +57,6 @@
 .week-details { margin: .65rem 0 0; }
 @media (max-width: 860px) {
   .week-day-picker { display: block; margin-bottom: .65rem; }
-  .week-grid { grid-template-columns: 3.5rem minmax(var(--day-width), 1fr); }
+  .week-grid { grid-template-columns: 4.25rem minmax(var(--day-width), 1fr); }
   .week-other-day { display: none; }
 }

@@ -1,9 +1,10 @@
+import { displayTime } from "./calendar.mjs";
 import { minutes, overlaps, recommendations, slotFacts, staffingPlan } from "./planning.mjs";
 
 const dateLabel = (date) => new Date(date + "T12:00:00Z").toLocaleDateString(undefined, {
   weekday: "short", month: "short", day: "numeric", timeZone: "UTC",
 });
-const slotText = (slot) => `${slot.label} · ${dateLabel(slot.date)} · ${slot.start}–${slot.end} ET`;
+const slotText = (slot) => `${slot.label} · ${dateLabel(slot.date)} · ${displayTime(slot.start)}–${displayTime(slot.end)} ET`;
 const hourLabel = (total) => `${Math.floor(total / 60)}h${total % 60 ? ` ${total % 60}m` : ""}`;
 
 export function recommendationRows(demo, preference) {
@@ -13,7 +14,7 @@ export function recommendationRows(demo, preference) {
   const result = recommendations(slots, preference, active);
   const choices = slots.filter((slot) => !active.includes(slot.id) && preference.availability.some((window) =>
     window.date === slot.date && window.start <= slot.start && slot.end <= window.end));
-  return `<p class="hint">${result.length ? "Selected shifts fit your availability and hour goal. Adjust the selection before submitting." : "No open shifts match all preferences. Try changing your hours or activities."}</p>
+  return `<p class="hint">${result.length ? "Check the shifts you’d like to request." : "No open shifts match everything you chose. You can try different times or activities."}</p>
     ${choices.map((slot) => `<label class="planning-choice"><input type="checkbox" name="shift" value="${slot.id}" ${result.includes(slot.id) ? "checked" : ""}>
       <span><strong>${slot.label}</strong><small>${dateLabel(slot.date)} · ${slot.start}–${slot.end} ET · ${slot.open} open${result.includes(slot.id) ? " · Recommended" : ""}</small></span>
     </label>`).join("")}`;
@@ -28,39 +29,34 @@ export function selectionSummary(form, demo) {
   form.querySelector("button[type=submit]").disabled = !selected.length || conflict;
 }
 
-export function volunteerPlanner(demo, escapeHTML) {
+export function volunteerPlanner(demo, name, escapeHTML) {
   const slots = slotFacts(demo);
   const dates = [...new Set(slots.map((slot) => slot.date))].sort();
   const saved = demo.preferences?.[demo.accountEmail];
-  return `<div class="volunteer-plan-grid"><section class="panel"><h2>Availability</h2>
-    <form id="preferences-form" class="account-form">
-      <fieldset><legend>Available days and times · Eastern</legend>${dates.map((date) => {
+  return `<form id="batch-form" class="volunteer-plan-grid"><section class="panel account-form" id="preferences-form"><h2>Tell us when you can help</h2>
+      <label for="batch-name">Full name</label><input id="batch-name" name="label" maxlength="40" required autocomplete="name" value="${escapeHTML(name)}">
+      <fieldset><legend>Which dates work for you? (Eastern time)</legend>${dates.map((date) => {
         const [window, extra] = saved?.availability.filter((item) => item.date === date) ?? [];
         return `<div class="availability-row">
           <label class="day-choice"><input type="checkbox" name="day" value="${date}" ${window ? "checked" : ""}> ${dateLabel(date)}</label>
           <label>Start <input type="time" name="start-${date}" required value="${window?.start ?? "08:00"}"></label>
           <label>End <input type="time" name="end-${date}" required value="${window?.end ?? "16:00"}"></label>
         </div>
-        <details class="extra-range" ${extra ? "open" : ""}><summary>Additional hours on ${dateLabel(date)}</summary>
+        <details class="extra-range" ${extra ? "open" : ""}><summary>Add another time on ${dateLabel(date)}</summary>
           <div class="availability-row">
-            <label class="day-choice"><input type="checkbox" name="extra-day" value="${date}" ${extra ? "checked" : ""}> Use range</label>
+            <label class="day-choice"><input type="checkbox" name="extra-day" value="${date}" ${extra ? "checked" : ""}> Use these hours</label>
             <label>Start <input type="time" name="extra-start-${date}" value="${extra?.start ?? "16:00"}"></label>
             <label>End <input type="time" name="extra-end-${date}" value="${extra?.end ?? "18:00"}"></label>
           </div>
         </details>`;
       }).join("")}</fieldset>
-      <fieldset><legend>Preferred activities</legend><div class="choice-list">${slots.map((slot) => `<label class="planning-choice"><input type="checkbox" name="activity" value="${slot.id}" ${saved?.activities.includes(slot.id) ? "checked" : ""}> ${slot.label}</label>`).join("")}</div></fieldset>
-      <label>Weekly hour goal <input type="number" name="goal" min="1" max="40" required value="${saved?.goal ?? 4}"></label>
-      <button type="submit">Save availability</button>
-    </form></section><section class="panel recommendation-panel"><h2>Recommended schedule</h2>
-      <form id="batch-form" class="account-form">
-        <h3 tabindex="-1">Choose shifts to request</h3>
+      <fieldset><legend>What would you like to do?</legend><div class="choice-list"><label class="planning-choice"><input type="checkbox" name="any-activity" ${!saved?.activities.length ? "checked" : ""}> Anything — wherever I’m needed</label>${slots.map((slot) => `<label class="planning-choice"><input type="checkbox" name="activity" value="${slot.id}" ${saved?.activities.includes(slot.id) ? "checked" : ""}> ${slot.label}</label>`).join("")}</div></fieldset>
+      <details><summary>More preferences (optional)</summary><label>Hours per week <input type="number" name="goal" min="1" max="40" value="${saved?.goal ?? ""}"></label></details>
+    </section><section class="panel recommendation-panel account-form"><h2>Shifts that fit</h2>
         <p class="recommendation-summary" aria-live="polite"></p>
         <div data-recommendation-rows>${recommendationRows(demo, saved)}</div>
-        <label for="batch-name">Name for these requests</label><input id="batch-name" name="label" maxlength="40" required value="${escapeHTML(demo.accounts.find((account) => account.email === demo.accountEmail)?.name ?? "")}">
-        <button type="submit">Submit selected requests</button>
-      </form>
-    </section></div>`;
+        <button type="submit">Request selected shifts</button>
+      </section></form>`;
 }
 
 export function staffingUI(slots, plans) {
@@ -83,10 +79,13 @@ export function staffingUI(slots, plans) {
 
 function alternateSlots(demo, item, openOnly = false) {
   const preference = demo.preferences?.[item.owner];
-  return slotFacts(demo).filter((slot) => slot.id !== item.shiftId && (!openOnly || slot.open > 0)).map((slot) => ({
-    ...slot, fits: Boolean(preference?.availability.some((window) =>
+  const otherShifts = slotFacts(demo).filter((slot) => demo.requests.some((row) =>
+    row.id !== item.id && row.owner === item.owner && row.shiftId === slot.id && row.status !== "rejected"));
+  return slotFacts(demo).filter((slot) => slot.id !== item.shiftId && (!openOnly || slot.open > 0)
+    && !otherShifts.some((other) => other.id === slot.id)).map((slot) => ({
+    ...slot, conflict: otherShifts.some((other) => overlaps(slot, other)), fits: Boolean(preference?.availability.some((window) =>
       window.date === slot.date && window.start <= slot.start && slot.end <= window.end)),
-  })).sort((a, b) => Number(b.fits) - Number(a.fits) || b.shortage - a.shortage);
+  })).sort((a, b) => Number(a.conflict) - Number(b.conflict) || Number(b.fits) - Number(a.fits) || b.shortage - a.shortage);
 }
 
 export function proposalForm(demo, item) {
@@ -94,7 +93,7 @@ export function proposalForm(demo, item) {
   if (!slots.length || item.owner === "fixture") return "";
   return `<form class="planner-action" data-plan="propose">
     <input type="hidden" name="id" value="${item.id}">
-    <label>Alternative shift <select name="shift">${slots.map((slot) => `<option value="${slot.id}" ${slot.id === item.proposal ? "selected" : ""}>${slotText(slot)}${slot.fits ? " · Fits availability" : ""}</option>`).join("")}</select></label>
+    <label>Alternative shift <select name="shift">${slots.map((slot) => `<option value="${slot.id}" ${slot.id === item.proposal ? "selected" : ""}>${slotText(slot)}${slot.conflict ? " · Overlaps another request" : slot.fits ? " · Fits availability" : ""}</option>`).join("")}</select></label>
     <button type="submit" class="secondary small">${item.proposal ? "Edit Proposal" : "Send Proposal"}</button>
   </form>`;
 }
@@ -104,7 +103,7 @@ export function requestControls(demo, item) {
   const slots = alternateSlots(demo, item);
   const proposal = slotFacts(demo).find((slot) => slot.id === item.proposal);
   const button = (action, label) => `<button type="button" class="secondary small" data-action="request-change" data-target="${action}" data-id="${item.id}" data-shift="${item.proposal ?? ""}">${label}</button>`;
-  return `${item.status === "pending" && proposal ? `<dl class="proposal-compare"><div><dt>Original shift</dt><dd>${slotText(slotFacts(demo).find((slot) => slot.id === item.shiftId))}</dd></div><div><dt>Proposed shift</dt><dd>${slotText(proposal)}</dd></div></dl>${button("accept", "Accept")}${button("decline-proposal", "Decline")}` : ""}
+  return `${item.status === "pending" && proposal ? `<dl class="proposal-compare"><div><dt>Original shift</dt><dd>${slotText(slotFacts(demo).find((slot) => slot.id === item.shiftId))}</dd></div><div><dt>Proposed shift</dt><dd>${slotText(proposal)}</dd></div></dl>${button("accept", "That works for me")}${button("decline-proposal", "I can’t make it")}` : ""}
     ${button("withdraw", "Withdraw")}
     ${item.status === "pending" && slots.length ? `<form class="planner-action" data-plan="edit">
     <input type="hidden" name="id" value="${item.id}">
@@ -130,7 +129,7 @@ export function readPreferences(form) {
   if (!availability.length || availability.some(({ start, end }) => !start || !end || minutes(start) >= minutes(end))) {
     throw new Error("Select an available day and enter a start time before its end time.");
   }
-  const goal = Number(form.get("goal"));
-  if (!Number.isInteger(goal) || goal < 1 || goal > 40) throw new Error("Enter a weekly goal between 1 and 40 hours.");
-  return { availability, activities: form.getAll("activity").map(Number), goal };
+  const goal = form.get("goal") ? Number(form.get("goal")) : null;
+  if (goal !== null && (!Number.isInteger(goal) || goal < 1 || goal > 40)) throw new Error("Enter a weekly goal between 1 and 40 hours.");
+  return { availability, activities: form.has("any-activity") ? [] : form.getAll("activity").map(Number), goal };
 }

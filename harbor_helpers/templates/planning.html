@@ -6,7 +6,7 @@
   {% if dates %}
   <script type="module">
     import { mountCalendar } from {{ url_for('calendar_asset', name='calendar.mjs')|tojson }};
-    mountCalendar(document.querySelector("#planning-calendar"), {{ entries|tojson }}, {{ dates[0]|tojson }}, { inspect: true });
+    mountCalendar(document.querySelector("#planning-calendar"), {{ entries|tojson }}, {{ dates[0]|tojson }}, { inspect: true, windows: {{ staffing_windows|tojson }}, requestsLink: {{ ("#requests" if view == "coordinator" else none)|tojson }} });
   </script>
   {% endif %}
 {% endblock %}
@@ -16,7 +16,7 @@
     <select name="shift" required>
       <option value="">Choose a shift</option>
       {% for slot in slots.values() if slot.id != row.shift_id and (slot.open or not open_only) %}
-      <option value="{{ slot.id }}" {% if slot.id == row.proposed_shift %}selected{% endif %}>{{ slot.label }} · {{ slot.date }} · {{ slot.start }}–{{ slot.end }} ET</option>
+      <option value="{{ slot.id }}" {% if slot.id == row.proposed_shift %}selected{% endif %}>{{ slot.label }} · {{ slot.date }} · {{ slot.start|clock12 }}–{{ slot.end|clock12 }} ET</option>
       {% endfor %}
     </select>
   </label>
@@ -28,17 +28,18 @@
 </nav>
 <header class="page-heading" id="overview">
   <h1>{{ 'Staffing plan' if view == 'coordinator' else 'Plan my week' }}</h1>
-  <p>Local Flask application · Changes are stored in SQLite.</p>
+  <p>{{ "Review requests and see where you still need volunteers." if view == "coordinator" else "Tell us when you’re free, then choose where you’d like to help." }}</p>
   {% if view == 'coordinator' %}<a class="workspace-button secondary" href="{{ url_for('.schedule', view=view, status='pending', _anchor='requests') }}">Pending requests · {{ pending_count }}</a>{% endif %}
   <a href="{{ url_for('.schedule', view='volunteer' if view == 'coordinator' else 'coordinator') }}">{{ 'Volunteer planner' if view == 'coordinator' else 'Coordinator planner' }}</a>
 </header>
 {% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
 {% if view == 'volunteer' %}
-<div class="planning-layout" id="find-shifts">
-<section class="workspace-panel">
-  <h2>Availability</h2>
-  <form method="post" data-planner-preview="{{ url_for('.preview') }}">{{ token() }}
-    <fieldset><legend>Available days and times · Eastern time</legend>
+<form method="post" class="planning-layout" id="find-shifts" data-planner-preview="{{ url_for('.preview') }}">{{ token() }}
+<section class="workspace-panel account-form" data-availability>
+  <h2>Tell us when you can help</h2>
+  <label for="volunteer-full-name">Full name</label>
+  <input id="volunteer-full-name" name="label" autocomplete="name" maxlength="40" required value="{{ request.form.get('label', volunteer_name) }}">
+    <fieldset><legend>Which dates work for you? (Eastern time)</legend>
     {% for day in dates %}
       {% set window = windows[day][0] if day in windows else ('08:00', '16:00') %}
       {% set extra = windows[day][1] if day in windows and windows[day]|length > 1 else none %}
@@ -46,37 +47,33 @@
         <label>Start <input type="time" name="start-{{ day }}" value="{{ window[0] }}" required></label>
         <label>End <input type="time" name="end-{{ day }}" value="{{ window[1] }}" required></label>
       </div>
-      <details class="extra-range" {% if extra %}open{% endif %}><summary>Additional hours on {{ day_labels[day] }}</summary>
-        <div class="availability-row"><label class="day-choice"><input type="checkbox" name="extra-day" value="{{ day }}" {% if extra %}checked{% endif %}> Use range</label>
+      <details class="extra-range" {% if extra %}open{% endif %}><summary>Add another time on {{ day_labels[day] }}</summary>
+        <div class="availability-row"><label class="day-choice"><input type="checkbox" name="extra-day" value="{{ day }}" {% if extra %}checked{% endif %}> Use these hours</label>
           <label>Start <input type="time" name="extra-start-{{ day }}" value="{{ extra[0] if extra else '16:00' }}"></label>
           <label>End <input type="time" name="extra-end-{{ day }}" value="{{ extra[1] if extra else '18:00' }}"></label>
         </div>
       </details>
     {% endfor %}
     </fieldset>
-    <fieldset><legend>Preferred activities</legend>
+    <fieldset><legend>What would you like to do?</legend>
+    <label class="planning-choice"><input type="checkbox" name="any-activity" {% if not settings.activities %}checked{% endif %}> Anything — wherever I’m needed</label>
     {% for slot in slots.values() %}
       <label class="planning-choice"><input type="checkbox" name="activity" value="{{ slot.id }}" {% if slot.id in settings.activities %}checked{% endif %}> {{ slot.label }}</label>
     {% endfor %}
     </fieldset>
-    <p><label>Weekly hour goal <input type="number" name="goal" min="1" max="40" required value="{{ settings.goal }}"></label></p>
-    <button name="action" value="preferences">Find matching shifts</button>
-  </form>
+    <details><summary>More preferences (optional)</summary><label>Hours per week <input type="number" name="goal" min="1" max="40" value="{{ settings.goal or '' }}"></label></details>
 </section>
-<section class="workspace-panel recommendation-panel">
-  <h2>Recommended schedule</h2>
-  <p data-preview-message>{{ 'Adjust the suggested selection before submitting.' if suggested else 'Choose availability to see compatible shifts.' }}</p>
-  <form method="post" data-planner-results>{{ token() }}
+<section class="workspace-panel recommendation-panel account-form" data-planner-results>
+  <h2>Shifts that fit</h2>
+  <p data-preview-message>{{ 'Check the shifts you’d like to request.' if suggested else 'Choose dates and times to see shifts.' }}</p>
     <p class="recommendation-summary" aria-live="polite" data-selection-summary></p>
     {% for slot in slots.values() if slot.id not in active %}
       <label class="planning-choice" data-shift-choice><input type="checkbox" name="shift_ids" value="{{ slot.id }}" data-duration="{{ durations[slot.id] }}" data-day="{{ slot.date }}" data-start="{{ slot.start }}" data-end="{{ slot.end }}" {% if slot.id in suggested %}checked{% endif %}>
-      <span><strong>{{ slot.label }}</strong><br>{{ day_labels[slot.date] }} · {{ slot.start }}–{{ slot.end }} ET · {{ slot.open }} open<span data-recommendation {% if slot.id not in suggested %}hidden{% endif %}> · Recommended</span></span></label>
+      <span><strong>{{ slot.label }}</strong><br>{{ day_labels[slot.date] }} · {{ slot.start|clock12 }}–{{ slot.end|clock12 }} ET · {{ slot.open }} open<span data-recommendation {% if slot.id not in suggested %}hidden{% endif %}> · Recommended</span></span></label>
     {% endfor %}
-    <p><label>Fictional volunteer name <input name="label" required maxlength="40"></label></p>
-    <button name="action" value="submit">Submit selected requests</button>
-  </form>
+    <button name="action" value="submit">Request selected shifts</button>
 </section>
-</div>
+</form>
 {% endif %}
 {% if dates %}<section class="week-calendar" id="planning-calendar"><h2>Weekly schedule</h2></section>{% endif %}
 {% if view == 'coordinator' %}
@@ -89,7 +86,7 @@
     {% set plan = plans[slot.id] %}
     <form method="post" class="staffing-form">{{ token() }}
       <h3>{{ slot.label }}</h3>
-      <p>{{ slot.date }} · {{ slot.start }}–{{ slot.end }} ET</p>
+      <p>{{ slot.date }} · {{ slot.start|clock12 }}–{{ slot.end|clock12 }} ET</p>
       <p>{{ slot.confirmed }} confirmed · {{ plan.shortage }} below coverage{% if slot.confirmed > slot.coverage %} · {{ slot.confirmed - slot.coverage }} above target{% endif %} · {{ plan.overflow }} pending beyond available places · {{ plan.conflicts|length }} conflicts</p>
       {% if plan.split %}<p>Two volunteers have partial availability. Consider splitting coverage at {{ plan.split }} ET. Review the two shorter time windows before offering them.</p>{% endif %}
       <input type="hidden" name="shift" value="{{ slot.id }}">
@@ -103,7 +100,7 @@
 {% else %}
 <section id="notifications" class="workspace-panel">
   <h2>Notifications</h2>
-  <ul>{% for row in rows if row.proposed_shift or row.status != "pending" %}<li><a href="#request-{{ row.id }}">Request #{{ row.id }}</a> · {{ "Schedule change awaiting response" if row.proposed_shift else "Withdrawn" if row.withdrawn else status_labels[row.status] }}</li>
+  <ul>{% for row in rows if row.proposed_shift or row.status != "pending" %}<li><a href="#request-{{ row.id }}">Request #{{ row.id }}</a> · {{ "A different time is available." if row.proposed_shift else "Withdrawn" if row.withdrawn else status_labels[row.status] }}</li>
   {% else %}<li>No request updates.</li>{% endfor %}</ul>
 </section>
 {% endif %}
@@ -120,8 +117,8 @@
     {% set slot = slots[row.shift_id] %}
     <article class="workspace-panel" aria-label="Request {{ row.id }}" id="request-{{ row.id }}">
       <h3>#{{ row.id }} · {{ row.volunteer_label }}</h3>
-      <p>{{ slot.label }} · {{ slot.date }} · {{ slot.start }}–{{ slot.end }} ET</p>
-      <p>{{ 'Withdrawn' if row.withdrawn else status_labels[row.status] }}</p>
+      <p>{{ slot.label }} · {{ slot.date }} · {{ slot.start|clock12 }}–{{ slot.end|clock12 }} ET</p>
+      <p>{{ 'Withdrawn' if row.withdrawn else 'A different time is available.' if view == 'volunteer' and row.proposed_shift else friendly_status[row.status] if view == 'volunteer' else status_labels[row.status] }}</p>
       {% if row.submitted_at %}<p>Submitted {{ row.submitted_at }} UTC{% if row.status != 'pending' %} · Updated {{ row.last_status_at }} UTC{% endif %}</p>{% endif %}
       <a href="{{ url_for('volunteer.receipt', request_id=row.id) }}">View receipt and status history</a>
       {% if view == 'coordinator' and row.status == 'pending' %}
@@ -142,11 +139,11 @@
       {% elif view == 'volunteer' %}
       {% if row.proposed_shift %}
         {% set proposed = slots.get(row.proposed_shift) %}
-        {% if proposed %}<dl class="proposal-compare"><div><dt>Original shift</dt><dd>{{ slot.label }} · {{ day_labels[slot.date] }} · {{ slot.start }}–{{ slot.end }} ET</dd></div><div><dt>Proposed shift</dt><dd>{{ proposed.label }} · {{ day_labels[proposed.date] }} · {{ proposed.start }}–{{ proposed.end }} ET</dd></div></dl>{% endif %}
+        {% if proposed %}<dl class="proposal-compare"><div><dt>Original shift</dt><dd>{{ slot.label }} · {{ day_labels[slot.date] }} · {{ slot.start|clock12 }}–{{ slot.end|clock12 }} ET</dd></div><div><dt>Proposed shift</dt><dd>{{ proposed.label }} · {{ day_labels[proposed.date] }} · {{ proposed.start|clock12 }}–{{ proposed.end|clock12 }} ET</dd></div></dl>{% endif %}
         <form method="post">{{ token() }}
           <input type="hidden" name="request_id" value="{{ row.id }}">
           <input type="hidden" name="shift" value="{{ row.proposed_shift }}">
-          <button name="action" value="accept">Accept</button><button class="secondary" name="action" value="decline">Decline</button>
+          <button name="action" value="accept">That works for me</button><button class="secondary" name="action" value="decline">I can’t make it</button>
         </form>
       {% endif %}
       {% if row.status in ('pending', 'approved') %}

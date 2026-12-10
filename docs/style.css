@@ -50,7 +50,8 @@ main { padding-block: 1.2rem 2.5rem; min-block-size: 70vh; }
 #mobile-day, #shift-date { margin-block-end: .45rem; }
 .recommendation-panel .planning-choice { border-block-end: 1px solid var(--line); padding: .45rem 0; }
 .recommendation-panel .planning-choice small { display: block; color: var(--muted); }
-.recommendation-panel h3 { margin-block-end: .35rem; }
+.recommendation-panel [data-recommendation-rows] { display: grid; gap: .25rem; }
+#preferences-form details > label { display: block; margin-block-start: .5rem; }
 .recommendation-summary { font-weight: 650; color: var(--forest); }
 .section-head { justify-content: space-between; gap: .4rem; }
 .filters { margin-block: .5rem; }

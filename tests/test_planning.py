@@ -57,12 +57,11 @@ def test_preview_supports_two_windows_without_committing_preferences(app, store)
             "end-2026-12-12": "09:00",
             "extra-start-2026-12-12": "09:00",
             "extra-end-2026-12-12": "12:00",
-            "activity": "2",
-            "goal": "3",
+            "any-activity": "on",
         },
     )
     assert preview.json == {"suggested": [2], "compatible": [2]}
-    assert "Choose availability to see compatible shifts." in client.get(
+    assert "Choose dates and times to see shifts." in client.get(
         "/planning/volunteer/"
     ).get_data(as_text=True)
     assert len(store.dashboard("all")[1]) == 4

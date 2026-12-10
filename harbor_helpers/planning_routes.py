@@ -86,11 +86,19 @@ def preferences(form, slots):
             if len(start) != 5 or len(end) != 5 or minutes(start) >= minutes(end):
                 raise DecisionError("Enter a start time before its end time.", 400)
             availability.append((day, start, end))
-    goal = int(form["goal"])
-    activities = [int(value) for value in form.getlist("activity")]
-    if not availability or not 1 <= goal <= 40 or not set(activities) <= slots.keys():
+    goal = int(form["goal"]) if form.get("goal") else None
+    activities = (
+        []
+        if "any-activity" in form
+        else [int(value) for value in form.getlist("activity")]
+    )
+    if (
+        not availability
+        or (goal is not None and not 1 <= goal <= 40)
+        or not set(activities) <= slots.keys()
+    ):
         raise DecisionError(
-            "Choose availability and a weekly goal from 1 to 40 hours.", 400
+            "Choose at least one date and valid hours. A weekly goal is optional.", 400
         )
     return {"availability": availability, "activities": activities, "goal": goal}
 
@@ -257,7 +265,7 @@ def volunteer_suggestion(slots, settings, active):
         list(slots.values()),
         settings["availability"],
         settings["activities"],
-        settings["goal"] * 60,
+        (settings["goal"] or 40) * 60,
         active,
     )
 
@@ -331,7 +339,7 @@ def schedule(view):
         settings = (
             json.loads(saved[0])
             if saved
-            else {"availability": [], "activities": [], "goal": 4}
+            else {"availability": [], "activities": [], "goal": None}
         )
         own = [row for row in rows if row["owner"] == owner]
         for row in own:
@@ -441,5 +449,27 @@ def schedule(view):
             plans=plans,
             active=active,
             entries=entries,
+            volunteer_name=own[-1]["volunteer_label"] if own else "",
+            friendly_status={
+                "pending": "Waiting for approval",
+                "approved": "You're confirmed!",
+                "rejected": "Your request wasn’t approved",
+            },
+            staffing_windows=[
+                {
+                    "id": slot["id"],
+                    "window": True,
+                    "shift": slot["label"],
+                    "label": (
+                        f"{slot['shortage']} still needed"
+                        if slot["shortage"]
+                        else f"{slot['open']} open"
+                    ),
+                    "detail": f"{slot['open']} open places · {slot['shortage']} needed to meet the staffing goal.",
+                    **{field: slot[field] for field in ("date", "start", "end")},
+                }
+                for slot in slots.values()
+                if view == "coordinator" and (slot["open"] or slot["shortage"])
+            ],
             dates=dates,
         ), code

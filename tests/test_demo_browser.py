@@ -32,7 +32,9 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     page.goto(demo_url)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     sign_in(page, "volunteer")
-    planner = page.get_by_role("heading", name="Availability", exact=True).locator("..")
+    planner = page.get_by_role(
+        "heading", name="Tell us when you can help", exact=True
+    ).locator("..")
     planner.locator('input[name="day"]').first.check()
     planner.locator('input[name="day"]').last.check()
     planner.locator('input[name="activity"][value="1"]').check()
@@ -40,13 +42,14 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     selected = page.locator('#batch-form input[name="shift"]:checked')
     expect(selected).to_have_count(2)
     expect(page.locator(".recommendation-summary")).to_have_text("2 selected · 4h")
+    planner.get_by_text("More preferences (optional)").click()
     planner.locator('input[name="goal"]').fill("2")
     expect(selected).to_have_count(1)
     planner.locator('input[name="goal"]').fill("4")
     expect(selected).to_have_count(2)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.get_by_label("Name for these requests").fill("Sparrow")
-    page.get_by_role("button", name="Submit selected requests").click()
+    page.get_by_label("Full name").fill("Sparrow")
+    page.get_by_role("button", name="Request selected shifts").click()
     expect(page.get_by_role("heading", name="My Requests")).to_be_visible()
     expect(page.get_by_role("heading", name="Request #5")).to_be_visible()
     expect(page.get_by_role("heading", name="Request #6")).to_be_visible()
@@ -78,7 +81,7 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     page.get_by_role("button", name="Switch account").click()
     sign_in(page, "volunteer")
     page.get_by_role("button", name="Notifications (1)").click()
-    expect(page.get_by_text("Schedule change awaiting your response.")).to_be_visible()
+    expect(page.get_by_text("A different time is available.")).to_be_visible()
     expect(page.get_by_text("Original shift", exact=True)).to_be_visible()
     expect(page.get_by_text("Proposed shift", exact=True)).to_be_visible()
     page.get_by_role("button", name="My Requests").click()
@@ -91,16 +94,16 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     expect(selected).to_contain_text("Pantry packing")
     expect(selected).to_contain_text("Harbor pantry")
     expect(proposal).to_contain_text("Garden crew")
-    expect(proposal).to_contain_text("10:30–12:30 Eastern time")
+    expect(proposal).to_contain_text("10:30 AM–12:30 PM Eastern time")
     expect(proposal).to_contain_text("Awaiting your response")
     page.get_by_role("button", name="Back to requests").click()
-    original.get_by_role("button", name="Accept", exact=True).click()
+    original.get_by_role("button", name="That works for me", exact=True).click()
     expect(original.get_by_text("Withdrawn")).to_be_visible()
     replacement = page.get_by_role("article").filter(
         has=page.get_by_role("heading", name="Request #7", exact=True)
     )
     expect(replacement).to_contain_text("Garden crew")
-    expect(replacement).to_contain_text("Pending review")
+    expect(replacement).to_contain_text("Waiting for approval")
     original.get_by_text("Status history", exact=True).click()
     expect(original.get_by_text("Accepted proposal · Garden crew")).to_be_visible()
     original.get_by_role("button", name="View receipt for request #5").click()
@@ -134,9 +137,18 @@ def sign_in(page, account):
 
 
 def request_slot(page, name, shift):
-    page.get_by_label("Fictional volunteer label").fill(name)
-    page.get_by_role("radio", name=shift).check()
-    page.get_by_role("button", name="Submit request").click()
+    page.get_by_label("Full name").fill(name)
+    days = page.locator('input[name="day"]')
+    for day in days.all():
+        day.uncheck()
+    (days.last if shift == "Supply sorting" else days.first).check()
+    page.locator("#preferences-form").get_by_role(
+        "checkbox", name=shift, exact=True
+    ).check()
+    page.locator("[data-recommendation-rows]").get_by_role(
+        "checkbox", name=shift
+    ).check()
+    page.get_by_role("button", name="Request selected shifts").click()
 
 
 def test_public_receipt_print(page, demo_url):
@@ -189,10 +201,8 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     page.get_by_label("Fictional email").fill("sparrow@harbor.example")
     page.get_by_label("Fictional password").fill("Fictional123")
     page.get_by_role("button", name="Create volunteer account").click()
-    expect(
-        page.get_by_role("heading", name="Request a shift", exact=True)
-    ).to_be_visible()
-    expect(page.get_by_label("Fictional volunteer label")).to_have_value("Sparrow")
+    expect(page.get_by_role("heading", name="Find a shift", exact=True)).to_be_visible()
+    expect(page.get_by_label("Full name")).to_have_value("Sparrow")
     request_slot(page, "Sparrow", "Garden crew")
     expect(page.get_by_role("heading", name="Request #5", exact=True)).to_be_visible()
 
@@ -201,9 +211,6 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     page.get_by_role("button", name="My Requests").click()
     expect(page.get_by_text("You have no requests yet.")).to_be_visible()
     page.get_by_role("button", name="Find Shifts").click()
-    date_choice = page.get_by_label("Volunteer date")
-    date_choice.select_option(index=1)
-    expect(page.get_by_role("radio", name="Garden crew")).to_have_count(0)
     request_slot(page, "Robin", "Supply sorting")
     expect(page.get_by_role("heading", name="Request #6", exact=True)).to_be_visible()
 
@@ -212,6 +219,8 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     calendar = page.get_by_role("region", name="Weekly schedule")
     finch = calendar.get_by_role("button").filter(has_text="Finch")
     puffin = calendar.get_by_role("button").filter(has_text="Puffin")
+    expect(calendar.locator(".week-hours")).to_contain_text("8:00 AM")
+    expect(calendar.locator("[data-window]").first).to_be_visible()
     left, right = finch.bounding_box(), puffin.bounding_box()
     assert left["y"] == right["y"] and left["x"] + left["width"] <= right["x"]
     assert finch.get_attribute("data-color") != puffin.get_attribute("data-color")
@@ -244,7 +253,7 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     page.reload()
     page.get_by_role("button", name="My Requests").click()
     record = page.get_by_role("article").filter(has_text="Request #5")
-    expect(record).to_contain_text("Confirmed")
+    expect(record).to_contain_text("You're confirmed!")
     expect(record).to_contain_text("Decision date")
     expect(page.get_by_text("Robin", exact=True)).to_have_count(0)
     record.get_by_text("Status history", exact=True).click()
@@ -272,7 +281,7 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     expect(schedule_counts).to_have_text(["1", "0", "2 h"])
     next_shift = page.get_by_role("region", name="Next confirmed shift")
     expect(next_shift).to_contain_text("Garden crew")
-    expect(next_shift).to_contain_text("10:30–12:30 Eastern time")
+    expect(next_shift).to_contain_text("10:30 AM–12:30 PM Eastern time")
     expect(next_shift).to_contain_text("East pier garden")
     page.get_by_role("button", name="Next week").click()
     expect(schedule_counts).to_have_text(["1", "0", "2 h"])
@@ -292,7 +301,7 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     sign_in(page, "volunteer")
     page.get_by_role("button", name="My Requests").click()
     expect(page.get_by_role("article").filter(has_text="Request #6")).to_contain_text(
-        "Declined"
+        "Your request wasn’t approved"
     )
     page.get_by_role("button", name="My Schedule").click()
     expect(schedule_counts).to_have_text(["0", "0", "0 h"])
