@@ -272,6 +272,8 @@ function admin() {
 function receipt(id) {
   const item = ownRequests(demo, demo.accountEmail).find((row) => row.id === id);
   if (!item) return `<section class="panel"><h1>Request not found</h1><button data-action="back">Back to requests</button></section>`;
+  const pending = item.status === "pending" && !item.withdrawn;
+  const outcome = item.withdrawn ? "Withdrawn" : LABELS[item.status];
   const explanation = {
     pending: "Your request is awaiting a coordinator decision. No place is reserved.",
     approved: "The coordinator confirmed your request. You have a place on this shift.",
@@ -279,11 +281,17 @@ function receipt(id) {
   }[item.status];
   return `${volunteerNav("mine")}<section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1>
     <p>Follow the stored status of your fictional request.</p></section>
-    <div class="two-column"><section class="panel"><h2>Current status</h2>${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed.</p>' : `${statusBadge(item.status)}<p>${explanation}</p>`}
+    <div class="two-column receipt"><section class="panel"><h2>Current status</h2>${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed. No place is currently reserved.</p>' : `${statusBadge(item.status)}<p>${explanation}</p>`}
       ${requestDetails(item)}
       ${item.follows ? `<button type="button" data-action="receipt" data-id="${item.follows}" class="secondary">View replacement request #${item.follows}</button>` : ""}
       <button class="secondary" data-action="back">Back to requests</button></section>
-      <section class="panel"><h2>Status history</h2>${requestHistory(item)}</section></div>`;
+      <section class="panel" aria-labelledby="receipt-progress"><h2 id="receipt-progress">Status progression</h2>
+        <ol class="receipt-steps" role="list">
+          <li${pending ? ' aria-current="step"' : ""}>Pending review · ${pending ? "Current" : "Complete"}</li>
+          <li${pending ? "" : ' aria-current="step"'}>${pending ? "Decision · Next" : `${outcome} · Current`}</li>
+        </ol>${pending ? '<p class="hint">The coordinator can confirm or decline your request.</p>' : ""}
+      </section>
+      <section class="panel receipt-history"><h2>Status history</h2>${requestHistory(item)}</section></div>`;
 }
 
 function render() {
@@ -365,7 +373,10 @@ app.addEventListener("click", async (event) => {
     if (action !== "decide" && action !== "request-change") return;
   }
   render();
-  if (["back", "mine", "schedule", "receipt", "personal", "notifications"].includes(action)) app.querySelector("h1")?.focus();
+  if (action === "back" && screen === "mine") {
+    const receiptButton = app.querySelector(`button[data-action="receipt"][data-id="${currentReceipt}"]`);
+    (receiptButton ?? app.querySelector("h1"))?.focus();
+  } else if (["mine", "schedule", "receipt", "personal", "notifications"].includes(action)) app.querySelector("h1")?.focus();
   if (action === "filter") app.querySelector('.filters [aria-current="true"]')?.focus();
   if (action === "decide") app.querySelector("#queue-title")?.focus({ preventScroll: true });
 });

@@ -20,9 +20,15 @@
       <span class="profile-pill"><span class="profile-icon" aria-hidden="true">HH</span>{{ 'Coordinator View' if request.blueprint == 'coordinator' else 'Volunteer View' }}</span>
     </div></header>
     <main class="wrap" id="main" tabindex="-1">
-      {% for message in get_flashed_messages() %}
+      {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="notice" role="status" data-notice>
-        <span>{{ message }}</span><button type="button" class="dismiss" aria-label="Dismiss confirmation" data-dismiss>×</button>
+        <span>
+          {% if category == 'request-submitted' %}
+            {{ message.text }} <a href="{{ url_for('volunteer.receipt', request_id=message.request_id) }}">View request status</a>
+          {% else %}
+            {{ message }}
+          {% endif %}
+        </span><button type="button" class="dismiss" aria-label="Dismiss confirmation" data-dismiss>×</button>
       </div>
       {% endfor %}
       {% block content %}{% endblock %}

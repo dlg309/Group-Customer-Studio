@@ -94,6 +94,13 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     expect(replacement).to_contain_text("Pending review")
     original.get_by_text("Status history", exact=True).click()
     expect(original.get_by_text("Accepted proposal · Garden crew")).to_be_visible()
+    original.get_by_role("button", name="View receipt for request #5").click()
+    steps = page.get_by_role("region", name="Status progression")
+    expect(steps.locator('[aria-current="step"]')).to_have_text("Withdrawn · Current")
+    page.get_by_role("button", name="View replacement request #7").click()
+    expect(steps.locator('[aria-current="step"]')).to_have_text(
+        "Pending review · Current"
+    )
     page.get_by_role("button", name="My Schedule").click()
     expect(page.get_by_role("region", name="Weekly schedule")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -191,6 +198,9 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     expect(record.get_by_text("Pending review → Confirmed")).to_be_visible()
     record.get_by_role("button", name="View receipt for request #5").click()
     expect(page.get_by_role("heading", name="Status history")).to_be_visible()
+    steps = page.get_by_role("region", name="Status progression")
+    expect(steps.locator('[aria-current="step"]')).to_have_text("Confirmed · Current")
+    expect(page.locator(".events time")).to_have_count(2)
 
     page.get_by_role("button", name="Switch account").click()
     sign_in(page, "volunteer")
@@ -204,3 +214,72 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     sign_in(page, "volunteer")
     page.get_by_role("button", name="My Requests").click()
     expect(page.get_by_text("You have no requests yet.")).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_demo_receipt_progression_and_focus(page, demo_url, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(demo_url)
+    sign_in(page, "volunteer")
+    label = "W" * 40
+    request_slot(page, label, "Pantry packing")
+
+    receipt = page.get_by_role("heading", name="Request #5", exact=True)
+    steps = page.get_by_role("region", name="Status progression")
+    current = steps.locator('[aria-current="step"]')
+    events = page.locator(".events time")
+    expect(receipt).to_be_focused()
+    expect(current).to_have_text("Pending review · Current")
+    expect(steps.get_by_text("Decision · Next")).to_be_visible()
+    expect(page.get_by_text("No place is reserved.", exact=False)).to_be_visible()
+    expect(page.get_by_text(label, exact=True)).to_be_visible()
+    expect(events).to_have_count(1)
+    submitted_at = events.first.get_attribute("datetime")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    back = page.get_by_role("button", name="Back to requests")
+    view = page.get_by_role("button", name="View receipt for request #5", exact=True)
+    page.keyboard.press("Tab")
+    expect(back).to_be_focused()
+    expect(back).to_have_css("outline-style", "solid")
+    page.keyboard.press("Enter")
+    expect(view).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(receipt).to_be_focused()
+
+    switch = page.get_by_role("button", name="Switch account")
+    switch.click()
+    sign_in(page, "coordinator")
+    queue = page.get_by_role("region", name="Request queue")
+    for name in ("Finch", "Puffin"):
+        queue.get_by_role("listitem").filter(has_text=name).get_by_role(
+            "button", name="Confirm", exact=True
+        ).click()
+    full = queue.get_by_role("listitem").filter(has_text="REQUEST #5")
+    expect(full).to_contain_text("Full · confirm unavailable")
+    full.get_by_role("button", name="Decline", exact=True).click()
+
+    other_tab = page.context.new_page()
+    try:
+        other_tab.goto(demo_url)
+        expect(other_tab.get_by_role("heading", name="Sign in")).to_be_visible()
+        sign_in(other_tab, "volunteer")
+        other_tab.get_by_role("button", name="My Requests").click()
+        other_tab.get_by_role("button", name="View receipt for request #5").click()
+        declined = other_tab.get_by_role("region", name="Status progression")
+        expect(declined.locator('[aria-current="step"]')).to_have_text(
+            "Declined · Current"
+        )
+    finally:
+        other_tab.close()
+
+    switch.click()
+    sign_in(page, "volunteer")
+    page.reload()
+    page.get_by_role("button", name="My Requests").click()
+    view.click()
+    expect(current).to_have_text("Declined · Current")
+    expect(steps.get_by_text("Pending review · Complete")).to_be_visible()
+    expect(events).to_have_count(2)
+    expect(events.first).to_have_attribute("datetime", submitted_at)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

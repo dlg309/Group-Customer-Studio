@@ -1,6 +1,8 @@
 from contextlib import closing
+from itertools import pairwise
 
 import pytest
+from test_coordinator import form
 
 from harbor_helpers import create_app
 
@@ -10,7 +12,7 @@ from harbor_helpers import create_app
     [
         ("pending", "No place is reserved", "Pending review"),
         ("approved", "You have a place", "Confirmed"),
-        ("rejected", "No place was reserved", "Declined"),
+        ("rejected", "No place is currently reserved", "Declined"),
     ],
 )
 def test_receipt_shows_saved_request_and_outcome(
@@ -67,6 +69,91 @@ def test_receipt_history_matches_stored_events_after_reopen(app, store):
     assert "Finch" in dashboard and 'datetime="2026-12-06T14:07:00Z"' in dashboard
 
 
+@pytest.mark.parametrize("first_outcome", ["approved", "rejected"])
+def test_receipt_tracks_repeated_reopening_and_decisions(app, store, first_outcome):
+    client = app.test_client()
+    other_outcome = "rejected" if first_outcome == "approved" else "approved"
+    outcomes = {
+        "approved": ("Confirmed", b"You have a place on this shift"),
+        "rejected": ("Declined", b"No place is currently reserved"),
+        "pending": ("Pending review", b"awaiting another decision"),
+    }
+    states = [
+        "pending",
+        first_outcome,
+        "pending",
+        other_outcome,
+        "pending",
+        first_outcome,
+    ]
+    events = ["Request submitted · Pending review"]
+    for previous, target in pairwise(states):
+        payload = {**form(client, target), "expected_status": previous}
+        response = client.post("/coordinator/requests/1/transition", data=payload)
+        assert response.status_code == 303
+        caption, explanation = outcomes[target]
+        receipt = client.get("/shifts/requests/1")
+        assert receipt.data.count(b'aria-current="step"') == 1
+        assert f"{caption} · Current".encode() in receipt.data
+        assert explanation in receipt.data
+        assert store.dashboard("all")[0][0]["approved"] == (target == "approved")
+        event = f"{outcomes[previous][0]} → {caption}"
+        if target == "pending":
+            assert b"Request reopened." in receipt.data
+            assert b"No place is currently reserved" in receipt.data
+            event = f"Request reopened · {event}"
+        else:
+            assert b"Decision recorded." in receipt.data
+            assert b"awaiting another decision" not in receipt.data
+        events.append(event)
+        assert receipt.data.count(b"<time ") == len(events)
+
+    stale = {**form(client, "pending"), "expected_status": other_outcome}
+    assert (
+        client.post("/coordinator/requests/1/transition", data=stale).status_code == 409
+    )
+    with closing(store.connect()) as db, db:
+        history_ids = db.execute(
+            "SELECT id FROM request_status_history WHERE request_id = 1 ORDER BY id"
+        ).fetchall()
+        assert len(history_ids) == len(events)
+        timestamps = [f"2026-12-08 12:00:0{index}" for index in range(len(events))]
+        db.executemany(
+            "UPDATE request_status_history SET changed_at = ? WHERE id = ?",
+            [(stamp, row["id"]) for stamp, row in zip(timestamps, history_ids)],
+        )
+
+    restarted = create_app({"DATABASE": app.config["DATABASE"], "TESTING": True})
+    fresh_client = restarted.test_client()
+    path = "/shifts/requests/1"
+    receipt = fresh_client.get(path)
+    assert receipt.status_code == 200
+    assert receipt.data == client.get(path).data
+    html = receipt.get_data(as_text=True)
+    position = 0
+    for event, timestamp in zip(events, timestamps):
+        position = html.index(event, position)
+        position = html.index(
+            f'{timestamp.replace(" ", "T")}Z">{timestamp} UTC', position
+        )
+    dashboard = fresh_client.get(f"/coordinator/?status={first_outcome}")
+    assert b"Finch" in dashboard.data
+    assert f'{timestamps[-1].replace(" ", "T")}Z"'.encode() in dashboard.data
+
+
+def test_new_request_after_decline_is_not_a_reopening(app, store):
+    old_id = store.submit("Osprey", 3)
+    store.transition(old_id, "rejected")
+    new_id = store.submit("Osprey", 3)
+    client = app.test_client()
+    assert old_id != new_id
+    new_receipt = client.get(f"/shifts/requests/{new_id}")
+    assert "Request submitted · Pending review" in new_receipt.get_data(as_text=True)
+    assert b"reopened" not in new_receipt.data
+    assert new_receipt.data.count(b"<time ") == 1
+    assert b"Declined" in client.get(f"/shifts/requests/{old_id}").data
+
+
 def test_receipt_without_events_does_not_invent_history(app, store):
     with closing(store.connect()) as db, db:
         db.execute("DELETE FROM request_status_history WHERE request_id = 1")
@@ -74,6 +161,7 @@ def test_receipt_without_events_does_not_invent_history(app, store):
     receipt = app.test_client().get("/shifts/requests/1")
     assert receipt.status_code == 200
     assert b"No status events are recorded" in receipt.data
+    assert b"reopened" not in receipt.data
     assert b"<time " not in receipt.data
 
 
