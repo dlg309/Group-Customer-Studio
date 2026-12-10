@@ -27,6 +27,8 @@ def test_flask_receipt_print(page, dashboard_url, store):
     store.transition(request_id, "approved")
     page.goto(urljoin(dashboard_url, f"/shifts/requests/{request_id}"))
     print_button = page.get_by_role("button", name="Print / Save as PDF")
+    calendar = page.get_by_role("link", name="Download shift (.ics)")
+    expect(calendar).to_be_visible()
     page.evaluate(
         "window.print = () => document.body.setAttribute('data-printed', 'yes')"
     )
@@ -35,6 +37,7 @@ def test_flask_receipt_print(page, dashboard_url, store):
 
     page.emulate_media(media="print")
     expect(print_button).to_be_hidden()
+    expect(calendar).to_be_hidden()
     expect(page.get_by_role("navigation", name="Main navigation")).to_be_hidden()
     expect(page.get_by_role("link", name="Back to request a shift")).to_be_hidden()
     expect(page.get_by_role("heading", name=f"Request #{request_id}")).to_be_visible()

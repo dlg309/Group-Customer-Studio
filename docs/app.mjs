@@ -5,11 +5,13 @@ import { decideWithProposal, requestChange, staffingSettings, submitBatch } from
 import { getStaffing, proposalForm, readPreferences, recommendationRows, requestControls, selectionSummary, staffingUI, volunteerPlanner } from "./planning-ui.mjs";
 import { mountCalendar } from "./calendar.mjs";
 import { matchesRequest, requestStatus, summarizeRequests } from "./request-view.mjs";
-import { scheduleSummary } from "./schedule-summary.mjs";
+import { confirmedShift, scheduleSummary } from "./schedule-summary.mjs";
+import { calendarFile, downloadCalendar } from "./calendar-download.mjs";
 
 const KEY = "harbor-helpers-demo-v3";
 const LEGACY_KEY = "harbor-helpers-demo-v1";
 const ACCOUNT_KEY = "harbor-helpers-account";
+const CALENDAR_SNAPSHOT = "Calendar downloads are snapshots. Later request changes do not update imported events.";
 const app = document.querySelector("#app");
 const notice = document.querySelector("#notice");
 const roleLabel = document.querySelector("#role-label");
@@ -253,6 +255,8 @@ function personalSchedule() {
       ${next ? `<p><strong>${escapeHTML(next.shift.label)}</strong></p><p>${requestDateTime(next.shift)}</p>
         <p>${next.shift.location ? escapeHTML(next.shift.location) : "Location unavailable"}</p>` : "<p>No upcoming confirmed shift with schedule details.</p>"}
     </section>
+    ${next ? `<div class="receipt-actions"><button type="button" class="secondary" data-action="download-schedule" aria-describedby="schedule-export-note">Download upcoming confirmed shifts (.ics)</button></div>
+      <p class="hint calendar-export-note" id="schedule-export-note">${CALENDAR_SNAPSHOT}</p>` : ""}
     <section id="personal-calendar" class="week-calendar"></section>`;
 }
 
@@ -344,6 +348,7 @@ function receipt(id) {
   const item = ownRequests(demo, demo.accountEmail).find((row) => row.id === id);
   if (!item) return `<section class="panel"><h1>Request not found</h1><button data-action="back">Back to requests</button></section>`;
   const pending = item.status === "pending" && !item.withdrawn;
+  const downloadable = confirmedShift(demo, item);
   const proposal = pending && item.proposal;
   const proposedShift = SHIFTS.find((shift) => shift.id === proposal);
   const outcome = item.withdrawn ? "Withdrawn" : LABELS[item.status];
@@ -374,7 +379,9 @@ function receipt(id) {
       ${item.follows ? `<button type="button" data-action="receipt" data-id="${item.follows}" class="secondary">View replacement request #${item.follows}</button>` : ""}
       <button type="button" class="secondary" data-action="back">Back to requests</button>
       <button type="button" class="secondary" data-action="print-receipt">Print / Save as PDF</button>
-    </div></div>`;
+      ${downloadable ? '<button type="button" class="secondary" data-action="download-receipt" aria-describedby="receipt-export-note">Download shift (.ics)</button>' : ""}
+    </div>
+    ${downloadable ? `<p class="hint calendar-export-note receipt-screen-only" id="receipt-export-note">${CALENDAR_SNAPSHOT}</p>` : ""}</div>`;
 }
 
 function render() {
@@ -457,6 +464,22 @@ app.addEventListener("click", async (event) => {
       message(`Request #${button.dataset.id} ${LABELS[button.dataset.target].toLowerCase()}.`);
     } else if (action === "print-receipt" && screen === "receipt") {
       window.print();
+      return;
+    } else if (action === "download-receipt" || action === "download-schedule") {
+      load();
+      if (demo.role !== "customer") return;
+      const now = Date.now();
+      const individual = action === "download-receipt";
+      const item = individual && ownRequests(demo, demo.accountEmail).find(({ id }) => id === currentReceipt);
+      const event = individual ? confirmedShift(demo, item) : null;
+      const events = individual ? (event ? [event] : []) : scheduleSummary(demo, demo.accountEmail, now).upcoming;
+      if (events.length) {
+        const filename = individual ? `harbor-helpers-request-${event.id}.ics` : "harbor-helpers-upcoming-shifts.ics";
+        downloadCalendar(calendarFile(events, demo.createdAt, now), filename);
+      } else {
+        message("No eligible confirmed shifts are available to download.", true);
+        render();
+      }
       return;
     } else if (action === "receipt" && demo.role === "customer") {
       currentReceipt = Number(button.dataset.id);

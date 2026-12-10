@@ -27,7 +27,8 @@ export function easternInstant(date, time) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-function confirmedShift(demo, request) {
+export function confirmedShift(demo, request) {
+  if (request?.status !== "approved" || request.withdrawn) return null;
   const shift = SHIFTS.find(({ id }) => id === request.shiftId);
   if (!shift) return null;
   const date = shiftDate(demo, shift.id);

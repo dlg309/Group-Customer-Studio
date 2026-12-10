@@ -106,6 +106,7 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     original.get_by_role("button", name="View receipt for request #5").click()
     steps = page.get_by_role("region", name="Status progression")
     expect(steps.locator('[aria-current="step"]')).to_have_text("Withdrawn · Current")
+    expect(page.get_by_role("button", name="Download shift (.ics)")).to_have_count(0)
     expect(proposal).to_have_count(0)
     expect(selected).to_contain_text("No place is currently reserved.")
     expect(page.get_by_role("region", name="Status history")).to_contain_text(
@@ -115,6 +116,7 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     expect(steps.locator('[aria-current="step"]')).to_have_text(
         "Pending review · Current"
     )
+    expect(page.get_by_role("button", name="Download shift (.ics)")).to_have_count(0)
     page.get_by_role("button", name="My Schedule").click()
     expect(page.get_by_role("region", name="Weekly schedule")).to_be_visible()
     expect(page.locator('dl[aria-label="Schedule summary"] dd')).to_have_text(
@@ -255,6 +257,16 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     expect(page.get_by_role("region", name="Current status")).to_contain_text(
         "A place is reserved for you"
     )
+    with page.expect_download() as individual_download:
+        page.get_by_role("button", name="Download shift (.ics)").press("Enter")
+    assert (
+        individual_download.value.suggested_filename == "harbor-helpers-request-5.ics"
+    )
+    individual = individual_download.value.path().read_text(encoding="utf-8")
+    uid = next(line for line in individual.splitlines() if line.startswith("UID:"))
+    assert "SUMMARY:Garden crew" in individual
+    assert "Sparrow" not in individual and "sparrow@harbor.example" not in individual
+
     page.get_by_role("button", name="My Schedule").press("Enter")
     schedule_counts = page.locator('dl[aria-label="Schedule summary"] dd')
     expect(schedule_counts).to_have_text(["1", "0", "2 h"])
@@ -264,6 +276,16 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     expect(next_shift).to_contain_text("East pier garden")
     page.get_by_role("button", name="Next week").click()
     expect(schedule_counts).to_have_text(["1", "0", "2 h"])
+    expect(
+        page.get_by_text("Calendar downloads are snapshots.", exact=False)
+    ).to_be_visible()
+    with page.expect_download() as bulk_download:
+        page.get_by_role(
+            "button", name="Download upcoming confirmed shifts (.ics)"
+        ).click()
+    bulk = bulk_download.value.path().read_text(encoding="utf-8")
+    assert bulk.count("BEGIN:VEVENT") == 1
+    assert uid in bulk and "SUMMARY:Supply sorting" not in bulk
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     page.get_by_role("button", name="Switch account").click()
@@ -275,6 +297,9 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     page.get_by_role("button", name="My Schedule").click()
     expect(schedule_counts).to_have_text(["0", "0", "0 h"])
     expect(next_shift).to_contain_text("No upcoming confirmed shift")
+    expect(
+        page.get_by_role("button", name="Download upcoming confirmed shifts (.ics)")
+    ).to_have_count(0)
 
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Reset demo").click()

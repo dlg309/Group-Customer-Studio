@@ -740,6 +740,18 @@ button:disabled {
 .receipt-print-button {
   margin-inline-start: 0.75rem;
 }
+.receipt-calendar {
+  margin-block-start: 0.6rem;
+}
+.receipt-calendar a {
+  color: var(--forest);
+  font-weight: 650;
+}
+.receipt-calendar p {
+  margin-block-start: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 
 @media print {
   html:has(.receipt-printable),

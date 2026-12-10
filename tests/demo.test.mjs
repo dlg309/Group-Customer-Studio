@@ -7,6 +7,7 @@ import { addVolunteer, authenticate, COORDINATOR, ownRequests, VOLUNTEER, volunt
 import { decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
 import { matchesRequest, summarizeRequests } from "../docs/request-view.mjs";
 import { easternInstant, scheduleSummary } from "../docs/schedule-summary.mjs";
+import { calendarFile } from "../docs/calendar-download.mjs";
 
 test("Eastern schedule times round-trip without accepting gaps or repeated times", () => {
   assert.equal(easternInstant("2026-01-09", "09:00"), Date.UTC(2026, 0, 9, 14));
@@ -38,9 +39,30 @@ test("My Schedule counts only the volunteer's active shifts and preserves schedu
   const later = scheduleSummary(demo, owner, Date.UTC(2026, 11, 12));
   assert.deepEqual(later.upcoming.map(({ id }) => id), [9]);
   assert.equal(later.minutes, 360);
+  const bulk = calendarFile(later.upcoming, demo.createdAt, Date.UTC(2026, 11, 12));
+  assert.equal(bulk.match(/BEGIN:VEVENT/g).length, 1);
+  assert.ok(bulk.includes("DTSTART:20261213T180000Z\r\n"));
+  assert.ok(bulk.includes("SUMMARY:Supply sorting\r\n"));
   assert.deepEqual(scheduleSummary(demo, "empty@harbor.example", 0), {
     confirmed: 0, pending: 0, minutes: 0, unavailable: 0, upcoming: [],
   });
+});
+
+test("calendar files keep stable UIDs and fold and escape UTF-8 event text", () => {
+  const location = "Café, East; " + "é".repeat(40) + "\nRoom\\B";
+  const event = {
+    id: 5, shift: { label: "Pantry packing", location },
+    start: easternInstant("2026-07-09", "09:00"), end: easternInstant("2026-07-09", "11:00"),
+  };
+  const individual = calendarFile([event], 1234, 0);
+  const bulk = calendarFile([event, { ...event, id: 7 }], 1234, 1000);
+  const uid = "UID:demo-1234-5@harbor-helpers.example";
+  assert.ok(individual.includes(uid) && bulk.includes(uid));
+  assert.equal(bulk.match(/BEGIN:VEVENT/g).length, 2);
+  assert.ok(individual.includes("DTSTART:20260709T130000Z\r\nDTEND:20260709T150000Z\r\n"));
+  const unfolded = individual.replaceAll("\r\n ", "");
+  assert.ok(unfolded.includes("LOCATION:Café\\, East\\; " + "é".repeat(40) + "\\nRoom\\\\B"));
+  assert.ok(individual.split("\r\n").every((line) => Buffer.byteLength(line) <= 75));
 });
 
 test("request summary separates withdrawals and search matches exact IDs or activities", () => {

@@ -106,5 +106,11 @@
     {% endif %}
     <a class="receipt-back" href="{{ url_for('volunteer.shifts') }}">Back to request a shift</a>
     {% if row %}<button type="button" class="receipt-print-button" data-print-receipt>Print / Save as PDF</button>{% endif %}
+    {% if calendar_available %}
+      <div class="receipt-screen-only receipt-calendar">
+        <a href="{{ url_for('volunteer.receipt_calendar', request_id=row.id) }}" aria-describedby="receipt-export-note">Download shift (.ics)</a>
+        <p id="receipt-export-note">Calendar downloads are snapshots. Later request changes do not update imported events.</p>
+      </div>
+    {% endif %}
   </div>
 {% endblock %}
