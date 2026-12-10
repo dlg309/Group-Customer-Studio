@@ -307,6 +307,7 @@ def test_my_requests_counts_search_and_keyboard(page, demo_url, width):
     expect(view).to_be_focused()
     expect(search).to_have_value("Request #5")
     search.fill("PaNtrY")
+    expect(status).to_have_accessible_name("Request status")
     status.focus()
     status.select_option("withdrawn")
     expect(status).to_be_focused()

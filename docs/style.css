@@ -28,8 +28,8 @@ button, input { font: inherit; }
 .request-totals dt { color: #acc5ce; font-size: .85rem; }
 .request-totals dd { margin: .2rem 0 0; font-size: 1.35rem; font-weight: 750; }
 .request-filters { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: .5rem; }
-.request-filters label { display: grid; gap: .4rem; }
-.request-filters label:first-child { flex: 1 1 16rem; min-width: 0; }
+.request-filters > * { display: grid; gap: .4rem; }
+.request-filters > :first-child { flex: 1 1 16rem; min-width: 0; }
 .request-filters :is(input, select) { width: 100%; padding: .65rem .75rem; border: 1px solid #5f8091; border-radius: .5rem; background: #09202e; color: #f3f8f8; font: inherit; }
 .request-filters select:focus-visible { outline: 3px solid #f0be75; outline-offset: 3px; }
 .request-records .panel { min-width: 0; overflow-wrap: anywhere; }
@@ -37,6 +37,9 @@ button, input { font: inherit; }
 .request-card-heading h2 { margin: 0; }
 .request-records .details { margin: .8rem 0 0; }
 .request-card-actions { border-top: 1px solid #315365; margin-top: 1rem; }
+@media (max-width: 760px) {
+  .request-card-actions .planner-action label { grid-template-columns: minmax(0, 1fr); }
+}
 .request-records summary { margin-block: .75rem; }
 .request-records button { margin-top: .75rem; }
 button { cursor: pointer; border: 1px solid #64d8c7; background: #64d8c7; color: #06242b; padding: .76rem 1rem; border-radius: .5rem; font-weight: 750; transition: background .15s, transform .15s; }

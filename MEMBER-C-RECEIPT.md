@@ -130,7 +130,16 @@ Optional follow-ups are native print/save as PDF and an Eastern-time calendar ex
 - **Dashboard.** My Requests shows full-account counts and combines status and ID/activity filtering. Withdrawn has its own count and filter. Filtering keeps the active input in place and leaves the request cards, controls and history intact. Returning from a receipt restores the matching receipt button when the card is visible.
 - **Receipts.** Both apps show the current stage, reservation status, and available Eastern schedule and location beside the two-stage progression. The timestamped history uses a compact timeline. An active alternate shift appears separately from the selected shift. Flask reads the existing proposal in the same SQLite snapshot as the receipt and retains reopened, withdrawn and replacement history. The public demo continues to use its existing simulated account and scheduling data.
 - **Automated checks.** Before the receipt changes, all 10 Node checks passed for the dashboard checkpoint. The targeted Flask receipt, planning and intake run passed 26 tests. The combined implementation passed 79 non-browser Python tests, all 10 Node tests, Ruff lint and formatting, Prettier for the Flask stylesheets and Git diff checks. A simulated DOM check verified the public receipt markup for proposals, confirmation, withdrawal, replacements, timestamps and account ownership. All Flask tests used temporary databases, and the existing local database checksum matched.
-- **Browser verification.** The targeted dashboard run and full-suite run stopped at Chromium launch with a macOS Mach port permission error. Pytest collected 104 cases, including 25 browser cases that still need a Mac Terminal run. The earlier Issue #12 and PR #15 walkthroughs apply to those releases. No new manual walkthrough or human feedback has been recorded for Issue #16.
+- **Workspace browser verification.** The initial dashboard and full-suite runs in the workspace stopped at Chromium launch with a macOS Mach port permission error. I completed the browser-inclusive run in my regular Mac Terminal after the fixes below.
+
+### Issue #16 core approval and Mac verification
+
+I approved the dashboard and receipt changes after these fixes and retests:
+
+- **Accessible status filter label.** The 320 px dashboard test first stopped at `status.focus()`. The exact label lookup included option text because the dropdown was nested in its label. I linked a standalone label to the dropdown by ID and kept the exact lookup and keyboard assertions. On retest, both widths passed the functional and accessibility assertions, and 1280 px passed the entire case.
+- **Narrow-screen Change shift dropdown.** The 320 px case then failed the horizontal overflow assertion after clearing filters. The longest Change shift option on pending request #5 expanded the control's grid column beyond the card. The CSS fix allows that column to shrink on narrow screens. Both dashboard cases passed at 320 px and 1280 px after the fix.
+- **Full suite on my Mac.** 104 pytest cases passed in 28.57 seconds with one existing deprecation warning, including all 25 Playwright browser cases.
+- **My local demo walkthrough.** I manually verified volunteer submission, My Requests, the summary counters, search and filters, receipt layout, coordinator confirmation, the updated recorded history, and mobile presentation. Everything worked as expected.
 
 To rerun the browser-inclusive suite against this checkout from a regular Mac Terminal:
 

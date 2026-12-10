@@ -176,7 +176,8 @@ function myRequests() {
     </dl>
     ${own.length ? `<div class="request-filters">
       <label>Search by request ID or activity <input id="request-search" type="search" value="${escapeHTML(requestSearch)}"></label>
-      <label>Request status <select id="request-status">${options.map(([status, label]) => `<option value="${status}" ${status === requestStatusFilter ? "selected" : ""}>${status === "all" ? "All statuses" : label}</option>`).join("")}</select></label>
+      <div><label for="request-status">Request status</label>
+        <select id="request-status">${options.map(([status, label]) => `<option value="${status}" ${status === requestStatusFilter ? "selected" : ""}>${status === "all" ? "All statuses" : label}</option>`).join("")}</select></div>
     </div>
     <p id="request-result-count" class="hint" aria-live="polite"></p>
     <div class="empty" id="request-no-results" hidden><p>No requests match your search or status filter.</p>
