@@ -163,3 +163,7 @@ The integration passed 80 non-browser pytest cases, 11 Node tests, Ruff, Prettie
 ```sh
 env -u HARBOR_PAGES_TEST_URL .venv/bin/python -m pytest -q
 ```
+
+## Proposed My Schedule and calendar work
+
+I propose adding account-scoped confirmed and pending counts, confirmed scheduled volunteer hours, and the next confirmed shift to the public My Schedule page. I would then add a single-shift calendar download on eligible receipts and a bulk download of upcoming active confirmed shifts on My Schedule. The [Section 9 plan](SPEC.md#9-my-schedule-summaries-and-calendar-export--proposed) records the ownership rules, Eastern time conversion, eligibility and regression checks. This is a proposal for review. The existing calendar and workflows remain in use.
