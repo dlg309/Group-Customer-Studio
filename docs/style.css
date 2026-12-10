@@ -6,7 +6,6 @@ body { min-inline-size: 0; }
 .mast-inner, .header-actions, .demo-credentials > div, .section-head, .filters, .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .75rem; }
 .mast-inner { min-block-size: 3.4rem; justify-content: space-between; padding-block: .35rem; }
 .brand { color: var(--ink); font-weight: 760; font-size: 1.02rem; letter-spacing: -.03em; text-decoration: none; white-space: nowrap; }
-.brand span { margin-inline-start: .35rem; font-size: .66rem; letter-spacing: .05em; font-weight: 630; color: var(--forest); background: var(--sage); padding: .2rem .35rem; border-radius: .2rem; }
 .role-label { color: var(--muted); font-size: .83rem; }
 button.text-button { min-block-size: 2.1rem; padding: .3rem .45rem; border: 0; color: var(--forest); background: transparent; font-size: .83rem; }
 button.text-button:hover:not(:disabled) { background: var(--sage); color: var(--forest); }
