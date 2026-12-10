@@ -5,6 +5,81 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { addVolunteer, authenticate, COORDINATOR, ownRequests, VOLUNTEER, volunteerRegistration } from "../docs/accounts.mjs";
 import { decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
+import { matchesRequest, summarizeRequests } from "../docs/request-view.mjs";
+import { easternInstant, scheduleSummary } from "../docs/schedule-summary.mjs";
+import { calendarFile } from "../docs/calendar-download.mjs";
+
+test("Eastern schedule times round-trip without accepting gaps or repeated times", () => {
+  assert.equal(easternInstant("2026-01-09", "09:00"), Date.UTC(2026, 0, 9, 14));
+  assert.equal(easternInstant("2026-07-09", "09:00"), Date.UTC(2026, 6, 9, 13));
+  assert.equal(easternInstant("2026-03-08", "02:30"), null);
+  assert.equal(easternInstant("2026-11-01", "01:30"), null);
+  assert.equal(easternInstant("2026-11-01", "02:30"), Date.UTC(2026, 10, 1, 7, 30));
+  assert.equal(easternInstant("2026-02-30", "09:00"), null);
+  assert.equal(easternInstant("2026-12-09", "24:00"), null);
+});
+
+test("My Schedule counts only the volunteer's active shifts and preserves scheduled hours for past shifts", () => {
+  const demo = freshDemo(Date.UTC(2026, 11, 9));
+  const owner = VOLUNTEER;
+  demo.requests.push(
+    { id: 9, owner, shiftId: 3, status: "approved" },
+    { id: 8, owner, shiftId: 1, status: "approved" },
+    { id: 5, owner, shiftId: 1, status: "approved" },
+    { id: 10, owner, shiftId: 77, status: "approved" },
+    { id: 6, owner, shiftId: 2, status: "pending" },
+    { id: 7, owner, shiftId: 2, status: "approved", withdrawn: true },
+    { id: 12, owner, shiftId: 2, status: "rejected" },
+    { id: 11, owner: "other@harbor.example", shiftId: 1, status: "approved" },
+  );
+  const summary = scheduleSummary(demo, owner, Date.UTC(2026, 11, 9));
+  assert.deepEqual([summary.confirmed, summary.pending, summary.minutes, summary.unavailable], [4, 1, 360, 1]);
+  assert.deepEqual(summary.upcoming.map(({ id }) => id), [5, 8, 9]);
+  assert.equal(summary.upcoming[0].shift.location, "Harbor pantry");
+  const later = scheduleSummary(demo, owner, Date.UTC(2026, 11, 12));
+  assert.deepEqual(later.upcoming.map(({ id }) => id), [9]);
+  assert.equal(later.minutes, 360);
+  const bulk = calendarFile(later.upcoming, demo.createdAt, Date.UTC(2026, 11, 12));
+  assert.equal(bulk.match(/BEGIN:VEVENT/g).length, 1);
+  assert.ok(bulk.includes("DTSTART:20261213T180000Z\r\n"));
+  assert.ok(bulk.includes("SUMMARY:Supply sorting\r\n"));
+  assert.deepEqual(scheduleSummary(demo, "empty@harbor.example", 0), {
+    confirmed: 0, pending: 0, minutes: 0, unavailable: 0, upcoming: [],
+  });
+});
+
+test("calendar files keep stable UIDs and fold and escape UTF-8 event text", () => {
+  const location = "Café, East; " + "é".repeat(40) + "\nRoom\\B";
+  const event = {
+    id: 5, shift: { label: "Pantry packing", location },
+    start: easternInstant("2026-07-09", "09:00"), end: easternInstant("2026-07-09", "11:00"),
+  };
+  const individual = calendarFile([event], 1234, 0);
+  const bulk = calendarFile([event, { ...event, id: 7 }], 1234, 1000);
+  const uid = "UID:demo-1234-5@harbor-helpers.example";
+  assert.ok(individual.includes(uid) && bulk.includes(uid));
+  assert.equal(bulk.match(/BEGIN:VEVENT/g).length, 2);
+  assert.ok(individual.includes("DTSTART:20260709T130000Z\r\nDTEND:20260709T150000Z\r\n"));
+  const unfolded = individual.replaceAll("\r\n ", "");
+  assert.ok(unfolded.includes("LOCATION:Café\\, East\\; " + "é".repeat(40) + "\\nRoom\\\\B"));
+  assert.ok(individual.split("\r\n").every((line) => Buffer.byteLength(line) <= 75));
+});
+
+test("request summary separates withdrawals and search matches exact IDs or activities", () => {
+  const requests = [
+    { id: 5, status: "pending" },
+    { id: 51, status: "approved" },
+    { id: 52, status: "rejected" },
+    { id: 53, status: "rejected", withdrawn: true },
+  ];
+  assert.deepEqual(summarizeRequests(requests), { all: 4, pending: 1, approved: 1, rejected: 1, withdrawn: 1 });
+  for (const query of ["5", "#5", " Request #5 ", "PanTRy"]) {
+    assert.equal(matchesRequest(requests[0], "Pantry packing", "pending", query), true);
+  }
+  assert.equal(matchesRequest(requests[1], "Garden crew", "all", "#5"), false);
+  assert.equal(matchesRequest(requests[3], "Garden crew", "rejected", "garden"), false);
+  assert.equal(matchesRequest(requests[3], "Garden crew", "withdrawn", "garden"), true);
+});
 
 test("a customer request stays pending, has history, and does not reserve capacity", () => {
   const demo = { ...freshDemo(1000), role: "customer" };

@@ -1,5 +1,9 @@
+from datetime import UTC, datetime
+
 from flask import (
     Blueprint,
+    Response,
+    abort,
     current_app,
     flash,
     redirect,
@@ -8,6 +12,7 @@ from flask import (
     url_for,
 )
 
+from .calendar_export import calendar_file, receipt_event
 from .forms import valid_csrf
 from .store import DecisionError
 
@@ -65,5 +70,29 @@ def receipt(request_id):
         store = current_app.extensions["coordinator_store"]
         record, history = store.receipt_with_history(request_id)
         if record is not None:
-            return render_template("receipt.html", row=record, history=history)
+            return render_template(
+                "receipt.html",
+                row=record,
+                history=history,
+                calendar_available=receipt_event(record) is not None,
+            )
     return render_template("receipt.html", row=None), 404
+
+
+@volunteer.get("/requests/<int:request_id>/calendar.ics")
+def receipt_calendar(request_id):
+    if request_id > 2**63 - 1:
+        abort(404)
+    store = current_app.extensions["coordinator_store"]
+    record, _ = store.receipt_with_history(request_id)
+    event = receipt_event(record)
+    if event is None:
+        abort(404)
+    return Response(
+        calendar_file(record, event, datetime.now(UTC)),
+        mimetype="text/calendar",
+        headers={
+            "Content-Disposition": f'attachment; filename="harbor-helpers-request-{request_id}.ics"',
+            "Cache-Control": "no-store",
+        },
+    )

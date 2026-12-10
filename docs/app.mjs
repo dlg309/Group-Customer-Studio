@@ -4,10 +4,14 @@ import { addVolunteer, authenticate, demoAccount, DEMO_ACCOUNTS, ownRequests, vo
 import { decideWithProposal, requestChange, staffingSettings, submitBatch } from "./negotiation.mjs";
 import { getStaffing, proposalForm, readPreferences, recommendationRows, requestControls, selectionSummary, staffingUI, volunteerPlanner } from "./planning-ui.mjs";
 import { mountCalendar } from "./calendar.mjs";
+import { matchesRequest, requestStatus, summarizeRequests } from "./request-view.mjs";
+import { confirmedShift, scheduleSummary } from "./schedule-summary.mjs";
+import { calendarFile, downloadCalendar } from "./calendar-download.mjs";
 
 const KEY = "harbor-helpers-demo-v3";
 const LEGACY_KEY = "harbor-helpers-demo-v1";
 const ACCOUNT_KEY = "harbor-helpers-account";
+const CALENDAR_SNAPSHOT = "Calendar downloads are snapshots. Later request changes do not update imported events.";
 const app = document.querySelector("#app");
 const notice = document.querySelector("#notice");
 const roleLabel = document.querySelector("#role-label");
@@ -19,6 +23,9 @@ let currentReceipt = null;
 let filter = "pending";
 let sort = "newest";
 let calendarView;
+let personalCalendar;
+let requestStatusFilter = "all";
+let requestSearch = "";
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -57,8 +64,11 @@ function signIn(account) {
   load();
   screen = "dashboard";
   currentReceipt = null;
+  requestStatusFilter = "all";
+  requestSearch = "";
   filter = "pending";
   calendarView = undefined;
+  personalCalendar = undefined;
   message("Signed in as " + account.name + ".");
   render();
   app.querySelector("h1")?.focus();
@@ -74,8 +84,8 @@ function shiftName(id) {
   return SHIFTS.find((shift) => shift.id === id)?.label || "Unknown shift";
 }
 
-function displayDate(iso) {
-  return new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+function displayDate(iso, year) {
+  return new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year, timeZone: "UTC" });
 }
 
 function shiftDetails(shift) {
@@ -134,32 +144,74 @@ function timeMarkup(at) {
   return `<time datetime="${date.toISOString()}">${date.toLocaleString()}</time>`;
 }
 
+function requestDateTime(shift) {
+  if (!shift) return "Schedule details unavailable";
+  const date = displayDate(shiftDate(demo, shift.id), "numeric");
+  if (shift.start && shift.end) return `${date} · ${shift.start}–${shift.end} Eastern time`;
+  if (shift.start) return `${date} · Starts at ${shift.start} Eastern time`;
+  if (shift.end) return `${date} · Ends at ${shift.end} Eastern time`;
+  return date;
+}
+
 function requestDetails(item) {
   const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
+  const submitted = item.history[0];
+  const lastEvent = item.history.at(-1);
   return `<dl class="details">
     <div><dt>Volunteer name</dt><dd>${escapeHTML(item.label)}</dd></div>
     <div><dt>Activity</dt><dd>${escapeHTML(shiftName(item.shiftId))}</dd></div>
-    <div><dt>Date and time</dt><dd>${displayDate(shiftDate(demo, shift.id))} · ${shift.start}–${shift.end} Eastern time</dd></div>
-    <div><dt>Submitted</dt><dd>${timeMarkup(item.history[0].at)}</dd></div>
-    <div><dt>Decision date</dt><dd>${item.status === "pending" ? "Awaiting decision" : timeMarkup(item.history.at(-1).at)}</dd></div>
+    <div><dt>Date and time</dt><dd>${requestDateTime(shift)}</dd></div>
+    ${shift?.location ? `<div><dt>Location</dt><dd>${escapeHTML(shift.location)}</dd></div>` : ""}
+    <div><dt>Submitted</dt><dd>${submitted ? timeMarkup(submitted.at) : "Unavailable"}</dd></div>
+    <div><dt>${item.withdrawn ? "Closed" : "Decision date"}</dt><dd>${item.status === "pending" ? "Awaiting decision" : lastEvent ? timeMarkup(lastEvent.at) : "Unavailable"}</dd></div>
   </dl>`;
 }
 
 function requestHistory(item) {
-  return `<ol class="events">${item.history.map((event) => `<li>
-    <strong>${event.label ?? (event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`)}${event.shiftId ? ` · ${escapeHTML(shiftName(event.shiftId))}` : ""}</strong>
+  if (!item.history.length) return "<p>No status events are recorded for this request yet.</p>";
+  return `<ol class="events" role="list">${item.history.map((event) => `<li>
+    <strong>${escapeHTML(event.label ?? (event.from ? `${LABELS[event.from]} → ${LABELS[event.to]}` : `Request submitted · ${LABELS[event.to]}`))}${event.shiftId ? ` · ${escapeHTML(shiftName(event.shiftId))}` : ""}</strong>
     ${timeMarkup(event.at)}</li>`).join("")}</ol>`;
 }
 
 function myRequests() {
   const own = ownRequests(demo, demo.accountEmail).reverse();
+  const counts = summarizeRequests(own);
+  const options = Object.entries({ all: "Total", ...LABELS, withdrawn: "Withdrawn" });
   return `${volunteerNav("mine")}<section class="page-heading"><h1>My Requests</h1></section>
-    ${own.length ? `<div class="request-records">${own.map((item) => `<article class="panel">
-      <h2>Request #${item.id}</h2>${item.withdrawn ? '<span class="status rejected">Withdrawn</span>' : statusBadge(item.status)}${requestDetails(item)}
-      ${requestControls(demo, item)}
-      <details><summary>Status history</summary>${requestHistory(item)}</details>
+    <dl class="request-totals" aria-label="Request summary">
+      ${options.map(([status, label]) => `<div><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join("")}
+    </dl>
+    ${own.length ? `<div class="request-filters">
+      <label>Search by request ID or activity <input id="request-search" type="search" value="${escapeHTML(requestSearch)}"></label>
+      <div><label for="request-status">Request status</label>
+        <select id="request-status">${options.map(([status, label]) => `<option value="${status}" ${status === requestStatusFilter ? "selected" : ""}>${status === "all" ? "All statuses" : label}</option>`).join("")}</select></div>
+    </div>
+    <p id="request-result-count" class="hint" aria-live="polite"></p>
+    <div class="empty" id="request-no-results" hidden><p>No requests match your search or status filter.</p>
+      <button type="button" class="secondary small" data-action="clear-requests">Clear filters</button></div>
+    <div class="request-records">${own.map((item) => `<article class="panel" data-request-id="${item.id}">
+      <header class="request-card-heading"><h2>Request #${item.id}</h2>
+      ${requestStatus(item) === "withdrawn" ? '<span class="status rejected">Withdrawn</span>' : statusBadge(item.status)}</header>
+      ${requestDetails(item)}
       <button type="button" class="secondary small" data-action="receipt" data-id="${item.id}">View receipt for request #${item.id}</button>
-    </article>`).join("")}</div>` : `<p class="empty">You have no requests yet.</p>`}`;
+      <div class="request-card-actions">${requestControls(demo, item)}
+      <details><summary>Status history</summary>${requestHistory(item)}</details></div>
+    </article>`).join("")}</div>` : `<div class="empty"><p>You have no requests yet.</p>
+      <button type="button" class="secondary small" data-action="schedule">Request a shift</button></div>`}`;
+}
+
+function applyRequestFilters() {
+  const results = app.querySelector("#request-result-count");
+  if (!results) return;
+  const matches = new Set(ownRequests(demo, demo.accountEmail)
+    .filter((item) => matchesRequest(item, shiftName(item.shiftId), requestStatusFilter, requestSearch))
+    .map((item) => item.id));
+  for (const card of app.querySelectorAll("[data-request-id]")) {
+    card.hidden = !matches.has(Number(card.dataset.requestId));
+  }
+  results.textContent = matches.size === 1 ? "1 request shown" : `${matches.size} requests shown`;
+  app.querySelector("#request-no-results").hidden = matches.size !== 0;
 }
 
 function notifications() {
@@ -175,14 +227,37 @@ function notifications() {
 }
 
 function calendarEntries(requests, plans = {}) {
-  return requests.map((item) => {
+  return requests.flatMap((item) => {
     const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
+    if (!shift?.start || !shift.end || item.withdrawn) return [];
     const recommended = plans[item.shiftId]?.shortlist.includes(item.id);
-    return { id: item.id, name: item.label, shift: shift.label, status: item.status,
+    return [{ id: item.id, name: item.label, shift: shift.label, status: item.status,
       label: LABELS[item.status], recommended,
       detail: recommended ? "Recommended to meet required coverage." : "",
-      date: shiftDate(demo, shift.id), start: shift.start, end: shift.end };
+      date: shiftDate(demo, shift.id), start: shift.start, end: shift.end }];
   });
+}
+
+function personalSchedule() {
+  const summary = scheduleSummary(demo, demo.accountEmail, Date.now());
+  const next = summary.upcoming[0];
+  const hours = Math.floor(summary.minutes / 60);
+  const remainder = summary.minutes % 60;
+  const duration = `${hours} h${remainder ? ` ${remainder} min` : ""}`;
+  return `${volunteerNav("personal")}<header class="page-heading"><h1>My Schedule</h1><p>Pending and confirmed shifts in Eastern time.</p></header>
+    <dl class="request-totals" aria-label="Schedule summary">
+      <div><dt>Confirmed shifts</dt><dd>${summary.confirmed}</dd></div>
+      <div><dt>Pending shifts</dt><dd>${summary.pending}</dd></div>
+      <div><dt>Confirmed scheduled volunteer hours</dt><dd>${summary.unavailable === summary.confirmed && summary.confirmed > 0 ? "Unavailable" : duration}</dd>
+      ${summary.unavailable ? "<p>Confirmed shifts with unavailable times are excluded from the hours.</p>" : ""}</div>
+    </dl>
+    <section class="panel next-shift" aria-labelledby="next-shift-title"><h2 id="next-shift-title">Next confirmed shift</h2>
+      ${next ? `<p><strong>${escapeHTML(next.shift.label)}</strong></p><p>${requestDateTime(next.shift)}</p>
+        <p>${next.shift.location ? escapeHTML(next.shift.location) : "Location unavailable"}</p>` : "<p>No upcoming confirmed shift with schedule details.</p>"}
+    </section>
+    ${next ? `<div class="receipt-actions"><button type="button" class="secondary" data-action="download-schedule" aria-describedby="schedule-export-note">Download upcoming confirmed shifts (.ics)</button></div>
+      <p class="hint calendar-export-note" id="schedule-export-note">${CALENDAR_SNAPSHOT}</p>` : ""}
+    <section id="personal-calendar" class="week-calendar"></section>`;
 }
 
 function capacityCards() {
@@ -273,25 +348,40 @@ function receipt(id) {
   const item = ownRequests(demo, demo.accountEmail).find((row) => row.id === id);
   if (!item) return `<section class="panel"><h1>Request not found</h1><button data-action="back">Back to requests</button></section>`;
   const pending = item.status === "pending" && !item.withdrawn;
+  const downloadable = confirmedShift(demo, item);
+  const proposal = pending && item.proposal;
+  const proposedShift = SHIFTS.find((shift) => shift.id === proposal);
   const outcome = item.withdrawn ? "Withdrawn" : LABELS[item.status];
   const explanation = {
     pending: "Your request is awaiting a coordinator decision. No place is reserved.",
-    approved: "The coordinator confirmed your request. You have a place on this shift.",
-    rejected: "The coordinator declined your request. No place was reserved; this request is closed.",
+    approved: "The coordinator confirmed your request. A place is reserved for you on this shift.",
+    rejected: "The coordinator declined your request. No place is currently reserved.",
   }[item.status];
-  return `${volunteerNav("mine")}<section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1>
-    <p>Follow the stored status of your fictional request.</p></section>
-    <div class="two-column receipt"><section class="panel"><h2>Current status</h2>${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed. No place is currently reserved.</p>' : `${statusBadge(item.status)}<p>${explanation}</p>`}
+  return `${volunteerNav("mine")}<div class="receipt receipt-printable"><section class="page-heading"><div class="eyebrow">VOLUNTEER RECEIPT</div><h1>Request #${item.id}</h1></section>
+    <div class="panel receipt-overview"><section aria-labelledby="receipt-status"><h2 id="receipt-status">Current status</h2>
+      ${item.withdrawn ? '<span class="status rejected">Withdrawn</span><p>This request is closed. No place is currently reserved.</p>' : `${statusBadge(item.status)}<p>${explanation}</p>`}
       ${requestDetails(item)}
-      ${item.follows ? `<button type="button" data-action="receipt" data-id="${item.follows}" class="secondary">View replacement request #${item.follows}</button>` : ""}
-      <button class="secondary" data-action="back">Back to requests</button></section>
-      <section class="panel" aria-labelledby="receipt-progress"><h2 id="receipt-progress">Status progression</h2>
+      </section>
+      <section aria-labelledby="receipt-progress"><h2 id="receipt-progress">Status progression</h2>
         <ol class="receipt-steps" role="list">
           <li${pending ? ' aria-current="step"' : ""}>Pending review · ${pending ? "Current" : "Complete"}</li>
           <li${pending ? "" : ' aria-current="step"'}>${pending ? "Decision · Next" : `${outcome} · Current`}</li>
         </ol>${pending ? '<p class="hint">The coordinator can confirm or decline your request.</p>' : ""}
       </section>
-      <section class="panel receipt-history"><h2>Status history</h2>${requestHistory(item)}</section></div>`;
+    </div>
+    ${proposal ? `<section class="panel receipt-proposal" aria-labelledby="receipt-proposal">
+      <h2 id="receipt-proposal">Proposed alternate shift</h2>
+      <p><strong>${escapeHTML(shiftName(proposal))}</strong> · ${requestDateTime(proposedShift)}${proposedShift?.location ? ` · ${escapeHTML(proposedShift.location)}` : ""}</p>
+      <p>Awaiting your response. <span class="receipt-screen-only">Review it in My Requests. </span>An accepted proposal creates a new pending request.</p></section>` : ""}
+    <section class="panel receipt-history" aria-labelledby="receipt-history"><h2 id="receipt-history">Status history</h2>${requestHistory(item)}</section>
+    ${item.follows ? `<p class="receipt-print-only">Replacement request #${item.follows}</p>` : ""}
+    <div class="receipt-actions">
+      ${item.follows ? `<button type="button" data-action="receipt" data-id="${item.follows}" class="secondary">View replacement request #${item.follows}</button>` : ""}
+      <button type="button" class="secondary" data-action="back">Back to requests</button>
+      <button type="button" class="secondary" data-action="print-receipt">Print / Save as PDF</button>
+      ${downloadable ? '<button type="button" class="secondary" data-action="download-receipt" aria-describedby="receipt-export-note">Download shift (.ics)</button>' : ""}
+    </div>
+    ${downloadable ? `<p class="hint calendar-export-note receipt-screen-only" id="receipt-export-note">${CALENDAR_SNAPSHOT}</p>` : ""}</div>`;
 }
 
 function render() {
@@ -308,12 +398,17 @@ function render() {
       shiftDate(demo, SHIFTS[0].id), { ...previousCalendar, inspect: true });
   }
   else if (screen === "receipt") app.innerHTML = receipt(currentReceipt);
-  else if (screen === "mine") app.innerHTML = myRequests();
+  else if (screen === "mine") {
+    app.innerHTML = myRequests();
+    applyRequestFilters();
+  }
   else if (screen === "notifications") app.innerHTML = notifications();
   else if (screen === "personal") {
-    app.innerHTML = `${volunteerNav("personal")}<header class="page-heading"><h1>My Schedule</h1><p>Pending and confirmed shifts in Eastern time.</p></header><section id="personal-calendar" class="week-calendar"></section>`;
+    app.innerHTML = personalSchedule();
     const entries = calendarEntries(ownRequests(demo, demo.accountEmail));
-    mountCalendar(document.querySelector("#personal-calendar"), entries, entries.find((item) => item.status !== "rejected")?.date ?? shiftDate(demo, SHIFTS[0].id), { inspect: true });
+    const initial = personalCalendar?.initial ?? entries.find((item) => item.status !== "rejected")?.date ?? shiftDate(demo, SHIFTS[0].id);
+    const view = mountCalendar(document.querySelector("#personal-calendar"), entries, initial, { ...personalCalendar?.view?.(), inspect: true });
+    personalCalendar = { initial, view };
   }
   else {
     app.innerHTML = customer();
@@ -351,6 +446,13 @@ app.addEventListener("click", async (event) => {
         message("Demo credentials filled. Choose Sign in.");
       }
       return;
+    } else if (action === "clear-requests" && screen === "mine") {
+      const search = app.querySelector("#request-search");
+      requestSearch = search.value = "";
+      requestStatusFilter = app.querySelector("#request-status").value = "all";
+      search.focus();
+      applyRequestFilters();
+      return;
     } else if (action === "filter" && demo.role === "admin") {
       filter = button.dataset.filter;
       message("");
@@ -360,6 +462,25 @@ app.addEventListener("click", async (event) => {
     } else if (action === "decide") {
       await changeDemo((latest) => decideWithProposal(latest, Number(button.dataset.id), button.dataset.target, Date.now()));
       message(`Request #${button.dataset.id} ${LABELS[button.dataset.target].toLowerCase()}.`);
+    } else if (action === "print-receipt" && screen === "receipt") {
+      window.print();
+      return;
+    } else if (action === "download-receipt" || action === "download-schedule") {
+      load();
+      if (demo.role !== "customer") return;
+      const now = Date.now();
+      const individual = action === "download-receipt";
+      const item = individual && ownRequests(demo, demo.accountEmail).find(({ id }) => id === currentReceipt);
+      const event = individual ? confirmedShift(demo, item) : null;
+      const events = individual ? (event ? [event] : []) : scheduleSummary(demo, demo.accountEmail, now).upcoming;
+      if (events.length) {
+        const filename = individual ? `harbor-helpers-request-${event.id}.ics` : "harbor-helpers-upcoming-shifts.ics";
+        downloadCalendar(calendarFile(events, demo.createdAt, now), filename);
+      } else {
+        message("No eligible confirmed shifts are available to download.", true);
+        render();
+      }
+      return;
     } else if (action === "receipt" && demo.role === "customer") {
       currentReceipt = Number(button.dataset.id);
       screen = "receipt";
@@ -375,13 +496,17 @@ app.addEventListener("click", async (event) => {
   render();
   if (action === "back" && screen === "mine") {
     const receiptButton = app.querySelector(`button[data-action="receipt"][data-id="${currentReceipt}"]`);
-    (receiptButton ?? app.querySelector("h1"))?.focus();
+    (receiptButton && !receiptButton.closest("[hidden]") ? receiptButton : app.querySelector("h1"))?.focus();
   } else if (["mine", "schedule", "receipt", "personal", "notifications"].includes(action)) app.querySelector("h1")?.focus();
   if (action === "filter") app.querySelector('.filters [aria-current="true"]')?.focus();
   if (action === "decide") app.querySelector("#queue-title")?.focus({ preventScroll: true });
 });
 
 app.addEventListener("change", (event) => {
+  if (event.target.id === "request-status") {
+    requestStatusFilter = event.target.value;
+    applyRequestFilters();
+  }
   if (event.target.id === "queue-sort" && demo.role === "admin") {
     sort = event.target.value;
     render();
@@ -414,6 +539,10 @@ function updateConflictHint() {
 }
 
 app.addEventListener("input", (event) => {
+  if (event.target.id === "request-search") {
+    requestSearch = event.target.value;
+    applyRequestFilters();
+  }
   if (event.target.id === "volunteer") updateConflictHint();
   if (event.target.form?.id === "preferences-form") {
     let preference;
@@ -511,5 +640,5 @@ resetButton.addEventListener("click", async () => {
 window.addEventListener("storage", (event) => {
   if (event.key !== KEY) return;
   load();
-  if (demo.role === "admin" || screen === "mine" || screen === "receipt" || demo.preferences?.[demo.accountEmail]) render();
+  if (demo.role === "admin" || ["mine", "receipt", "personal"].includes(screen) || demo.preferences?.[demo.accountEmail]) render();
 });

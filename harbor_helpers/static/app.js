@@ -7,6 +7,10 @@ document.querySelectorAll("[data-dismiss]").forEach((button) => {
   });
 });
 
+document.querySelector("[data-print-receipt]")?.addEventListener("click", () => {
+  window.print();
+});
+
 const intake = document.querySelector("[data-intake]");
 if (intake) {
   const name = intake.querySelector('[name="volunteer_label"]');

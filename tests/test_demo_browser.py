@@ -85,6 +85,15 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     original = page.get_by_role("article").filter(
         has=page.get_by_role("heading", name="Request #5", exact=True)
     )
+    original.get_by_role("button", name="View receipt for request #5").click()
+    selected = page.get_by_role("region", name="Current status")
+    proposal = page.get_by_role("region", name="Proposed alternate shift")
+    expect(selected).to_contain_text("Pantry packing")
+    expect(selected).to_contain_text("Harbor pantry")
+    expect(proposal).to_contain_text("Garden crew")
+    expect(proposal).to_contain_text("10:30–12:30 Eastern time")
+    expect(proposal).to_contain_text("Awaiting your response")
+    page.get_by_role("button", name="Back to requests").click()
     original.get_by_role("button", name="Accept", exact=True).click()
     expect(original.get_by_text("Withdrawn")).to_be_visible()
     replacement = page.get_by_role("article").filter(
@@ -97,12 +106,25 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     original.get_by_role("button", name="View receipt for request #5").click()
     steps = page.get_by_role("region", name="Status progression")
     expect(steps.locator('[aria-current="step"]')).to_have_text("Withdrawn · Current")
+    expect(page.get_by_role("button", name="Download shift (.ics)")).to_have_count(0)
+    expect(proposal).to_have_count(0)
+    expect(selected).to_contain_text("No place is currently reserved.")
+    expect(page.get_by_role("region", name="Status history")).to_contain_text(
+        "Accepted proposal · Garden crew"
+    )
     page.get_by_role("button", name="View replacement request #7").click()
     expect(steps.locator('[aria-current="step"]')).to_have_text(
         "Pending review · Current"
     )
+    expect(page.get_by_role("button", name="Download shift (.ics)")).to_have_count(0)
     page.get_by_role("button", name="My Schedule").click()
     expect(page.get_by_role("region", name="Weekly schedule")).to_be_visible()
+    expect(page.locator('dl[aria-label="Schedule summary"] dd')).to_have_text(
+        ["0", "2", "0 h"]
+    )
+    expect(page.get_by_role("region", name="Next confirmed shift")).to_contain_text(
+        "No upcoming confirmed shift"
+    )
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
@@ -115,6 +137,37 @@ def request_slot(page, name, shift):
     page.get_by_label("Fictional volunteer label").fill(name)
     page.get_by_role("radio", name=shift).check()
     page.get_by_role("button", name="Submit request").click()
+
+
+def test_public_receipt_print(page, demo_url):
+    page.goto(demo_url)
+    sign_in(page, "volunteer")
+    request_slot(page, "Osprey", "Pantry packing")
+    print_button = page.get_by_role("button", name="Print / Save as PDF")
+    page.evaluate(
+        "window.print = () => document.body.setAttribute('data-printed', 'yes')"
+    )
+    print_button.press("Enter")
+    expect(page.locator("body")).to_have_attribute("data-printed", "yes")
+
+    page.emulate_media(media="print")
+    expect(print_button).to_be_hidden()
+    expect(page.get_by_role("button", name="Back to requests")).to_be_hidden()
+    expect(page.get_by_role("navigation", name="Volunteer navigation")).to_be_hidden()
+    expect(page.get_by_role("heading", name="Request #5", exact=True)).to_be_visible()
+    status = page.get_by_role("region", name="Current status")
+    for detail in (
+        "Osprey",
+        "Pantry packing",
+        "Harbor pantry",
+        "Eastern time",
+        "No place is reserved",
+    ):
+        expect(status).to_contain_text(detail)
+    expect(page.get_by_role("region", name="Status progression")).to_be_visible()
+    expect(
+        page.get_by_role("region", name="Status history").locator("time")
+    ).to_be_visible()
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -201,6 +254,39 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     steps = page.get_by_role("region", name="Status progression")
     expect(steps.locator('[aria-current="step"]')).to_have_text("Confirmed · Current")
     expect(page.locator(".events time")).to_have_count(2)
+    expect(page.get_by_role("region", name="Current status")).to_contain_text(
+        "A place is reserved for you"
+    )
+    with page.expect_download() as individual_download:
+        page.get_by_role("button", name="Download shift (.ics)").press("Enter")
+    assert (
+        individual_download.value.suggested_filename == "harbor-helpers-request-5.ics"
+    )
+    individual = individual_download.value.path().read_text(encoding="utf-8")
+    uid = next(line for line in individual.splitlines() if line.startswith("UID:"))
+    assert "SUMMARY:Garden crew" in individual
+    assert "Sparrow" not in individual and "sparrow@harbor.example" not in individual
+
+    page.get_by_role("button", name="My Schedule").press("Enter")
+    schedule_counts = page.locator('dl[aria-label="Schedule summary"] dd')
+    expect(schedule_counts).to_have_text(["1", "0", "2 h"])
+    next_shift = page.get_by_role("region", name="Next confirmed shift")
+    expect(next_shift).to_contain_text("Garden crew")
+    expect(next_shift).to_contain_text("10:30–12:30 Eastern time")
+    expect(next_shift).to_contain_text("East pier garden")
+    page.get_by_role("button", name="Next week").click()
+    expect(schedule_counts).to_have_text(["1", "0", "2 h"])
+    expect(
+        page.get_by_text("Calendar downloads are snapshots.", exact=False)
+    ).to_be_visible()
+    with page.expect_download() as bulk_download:
+        page.get_by_role(
+            "button", name="Download upcoming confirmed shifts (.ics)"
+        ).click()
+    bulk = bulk_download.value.path().read_text(encoding="utf-8")
+    assert bulk.count("BEGIN:VEVENT") == 1
+    assert uid in bulk and "SUMMARY:Supply sorting" not in bulk
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     page.get_by_role("button", name="Switch account").click()
     sign_in(page, "volunteer")
@@ -208,6 +294,12 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     expect(page.get_by_role("article").filter(has_text="Request #6")).to_contain_text(
         "Declined"
     )
+    page.get_by_role("button", name="My Schedule").click()
+    expect(schedule_counts).to_have_text(["0", "0", "0 h"])
+    expect(next_shift).to_contain_text("No upcoming confirmed shift")
+    expect(
+        page.get_by_role("button", name="Download upcoming confirmed shifts (.ics)")
+    ).to_have_count(0)
 
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Reset demo").click()
@@ -282,4 +374,60 @@ def test_demo_receipt_progression_and_focus(page, demo_url, width):
     expect(steps.get_by_text("Pending review · Complete")).to_be_visible()
     expect(events).to_have_count(2)
     expect(events.first).to_have_attribute("datetime", submitted_at)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_my_requests_counts_search_and_keyboard(page, demo_url, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(demo_url)
+    page.evaluate("""() => {
+        const key = "harbor-helpers-demo-v3";
+        const demo = JSON.parse(localStorage.getItem(key));
+        const now = demo.createdAt;
+        [[5,1,"pending",false], [51,2,"approved",false], [52,1,"rejected",false],
+         [53,1,"rejected",true], [54,3,"approved",false]].forEach(
+            ([id,shiftId,status,withdrawn]) => demo.requests.push({
+                id, shiftId, status, withdrawn, label: "Test volunteer",
+                owner: id === 54 ? "other@harbor.example" : "volunteer@harbor.example",
+                history: [{ from: null, to: "pending", at: now },
+                    ...(status === "pending" ? [] : [{ from: "pending", to: status, at: now }])]
+            })
+        );
+        demo.nextId = 55;
+        localStorage.setItem(key, JSON.stringify(demo));
+    }""")
+    page.reload()
+    sign_in(page, "volunteer")
+    page.get_by_role("button", name="My Requests").click()
+    totals = page.locator(".request-totals dd")
+    expect(totals).to_have_text(["4", "1", "1", "1", "1"])
+    expect(page.get_by_role("heading", name="Request #54", exact=True)).to_have_count(0)
+
+    search = page.get_by_role("searchbox", name="Search by request ID or activity")
+    status = page.get_by_label("Request status", exact=True)
+    search.fill("Request #5")
+    expect(search).to_be_focused()
+    expect(page.locator("#request-result-count")).to_have_text("1 request shown")
+    view = page.get_by_role("button", name="View receipt for request #5", exact=True)
+    view.press("Enter")
+    expect(page.get_by_role("heading", name="Request #5", exact=True)).to_be_focused()
+    page.get_by_role("button", name="Back to requests").press("Enter")
+    expect(view).to_be_focused()
+    expect(search).to_have_value("Request #5")
+    search.fill("PaNtrY")
+    expect(status).to_have_accessible_name("Request status")
+    status.focus()
+    status.select_option("withdrawn")
+    expect(status).to_be_focused()
+    expect(page.get_by_role("heading", name="Request #53", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Request #52", exact=True)).to_have_count(0)
+    expect(totals).to_have_text(["4", "1", "1", "1", "1"])
+
+    search.fill("Garden")
+    expect(page.get_by_text("No requests match", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Clear filters").press("Enter")
+    expect(search).to_be_focused()
+    expect(status).to_have_value("all")
+    expect(page.locator("#request-result-count")).to_have_text("4 requests shown")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

@@ -86,7 +86,10 @@ class CoordinatorStore:
                 "SELECT 1 FROM sqlite_master WHERE name = 'planning_requests'"
             ).fetchone():
                 details = db.execute(
-                    "SELECT withdrawn, replacement FROM planning_requests WHERE request_id = ?",
+                    """SELECT p.withdrawn, p.replacement, s.label AS proposed_shift_label
+                       FROM planning_requests p
+                       LEFT JOIN shifts s ON s.id = p.proposed_shift
+                       WHERE p.request_id = ?""",
                     (request_id,),
                 ).fetchone()
                 if details:

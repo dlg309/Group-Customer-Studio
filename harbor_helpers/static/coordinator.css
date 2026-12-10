@@ -629,12 +629,21 @@ button:disabled {
   }
 }
 .receipt {
-  max-width: 44rem;
+  max-width: 54rem;
   padding-bottom: 2rem;
   overflow-wrap: anywhere;
 }
-.receipt .card + .card {
+.receipt > .card + .card {
   margin-top: 1rem;
+}
+.receipt-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1rem 1.5rem;
+}
+.receipt-proposal p:last-child {
+  margin-bottom: 0;
 }
 .receipt p + p,
 .receipt .receipt-steps p {
@@ -670,15 +679,35 @@ button:disabled {
   padding: 0.75rem;
   background: #f6f6ef;
   border-inline-start: 0.25rem solid #c6d4c9;
+  border-radius: 0.35rem;
+}
+.receipt-steps li p {
+  margin-bottom: 0;
 }
 .receipt-steps [aria-current="step"] {
   background: #e2efe2;
   border-inline-start-color: #387755;
 }
-.receipt-events li + li {
-  margin-top: 0.65rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid #dbe3d9;
+.receipt-events {
+  padding-inline-start: 0.35rem;
+}
+.receipt-events li {
+  position: relative;
+  padding: 0 0 0.75rem 1rem;
+  border-inline-start: 2px solid #c6d4c9;
+}
+.receipt-events li::before {
+  content: "";
+  position: absolute;
+  top: 0.4rem;
+  inset-inline-start: -0.32rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #387755;
+}
+.receipt-events li:last-child {
+  padding-bottom: 0;
 }
 .receipt-events time {
   display: block;
@@ -693,9 +722,102 @@ button:disabled {
   color: #244c42;
   font-weight: 600;
 }
+@media (max-width: 44rem) {
+  .receipt-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 28rem) {
   .receipt-details,
   .receipt-steps {
     grid-template-columns: 1fr;
+  }
+}
+
+.receipt-print-only {
+  display: none;
+}
+.receipt-print-button {
+  margin-inline-start: 0.75rem;
+}
+.receipt-calendar {
+  margin-block-start: 0.6rem;
+}
+.receipt-calendar a {
+  color: var(--forest);
+  font-weight: 650;
+}
+.receipt-calendar p {
+  margin-block-start: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@media print {
+  html:has(.receipt-printable),
+  body:has(.receipt-printable) {
+    color-scheme: light;
+    color: #111;
+    background: #fff;
+    font-size: 11pt;
+  }
+  body:has(.receipt-printable)
+    :is(
+      .skip,
+      .mast,
+      .site-footer,
+      .notice,
+      .receipt-back,
+      .receipt-screen-only,
+      .receipt-print-button
+    ) {
+    display: none;
+  }
+  body:has(.receipt-printable) main {
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .receipt-printable {
+    max-width: none;
+    padding: 0;
+  }
+  .receipt-printable .receipt-print-only {
+    display: block;
+  }
+  .receipt-printable .card {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .receipt-printable .receipt-overview {
+    display: block;
+  }
+  .receipt-printable .receipt-overview section + section {
+    margin-top: 1rem;
+  }
+  .receipt-printable :is(p, dt, time, .status, .receipt-steps li) {
+    color: #111;
+  }
+  .receipt-printable :is(.status, .receipt-steps li) {
+    background: none;
+    border-color: #777;
+  }
+  .receipt-printable h1 {
+    font-size: 20pt;
+  }
+  .receipt-printable :is(h1, h2) {
+    break-after: avoid;
+  }
+  .receipt-printable
+    :is(.receipt-details div, .receipt-steps li, .receipt-events li) {
+    break-inside: avoid;
+  }
+  .receipt-printable .receipt-events li::before {
+    background: none;
+    border: 1px solid #555;
   }
 }
