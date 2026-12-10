@@ -6,6 +6,42 @@ import assert from "node:assert/strict";
 import { addVolunteer, authenticate, COORDINATOR, ownRequests, VOLUNTEER, volunteerRegistration } from "../docs/accounts.mjs";
 import { decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
 import { matchesRequest, summarizeRequests } from "../docs/request-view.mjs";
+import { easternInstant, scheduleSummary } from "../docs/schedule-summary.mjs";
+
+test("Eastern schedule times round-trip without accepting gaps or repeated times", () => {
+  assert.equal(easternInstant("2026-01-09", "09:00"), Date.UTC(2026, 0, 9, 14));
+  assert.equal(easternInstant("2026-07-09", "09:00"), Date.UTC(2026, 6, 9, 13));
+  assert.equal(easternInstant("2026-03-08", "02:30"), null);
+  assert.equal(easternInstant("2026-11-01", "01:30"), null);
+  assert.equal(easternInstant("2026-11-01", "02:30"), Date.UTC(2026, 10, 1, 7, 30));
+  assert.equal(easternInstant("2026-02-30", "09:00"), null);
+  assert.equal(easternInstant("2026-12-09", "24:00"), null);
+});
+
+test("My Schedule counts only the volunteer's active shifts and preserves scheduled hours for past shifts", () => {
+  const demo = freshDemo(Date.UTC(2026, 11, 9));
+  const owner = VOLUNTEER;
+  demo.requests.push(
+    { id: 9, owner, shiftId: 3, status: "approved" },
+    { id: 8, owner, shiftId: 1, status: "approved" },
+    { id: 5, owner, shiftId: 1, status: "approved" },
+    { id: 10, owner, shiftId: 77, status: "approved" },
+    { id: 6, owner, shiftId: 2, status: "pending" },
+    { id: 7, owner, shiftId: 2, status: "approved", withdrawn: true },
+    { id: 12, owner, shiftId: 2, status: "rejected" },
+    { id: 11, owner: "other@harbor.example", shiftId: 1, status: "approved" },
+  );
+  const summary = scheduleSummary(demo, owner, Date.UTC(2026, 11, 9));
+  assert.deepEqual([summary.confirmed, summary.pending, summary.minutes, summary.unavailable], [4, 1, 360, 1]);
+  assert.deepEqual(summary.upcoming.map(({ id }) => id), [5, 8, 9]);
+  assert.equal(summary.upcoming[0].shift.location, "Harbor pantry");
+  const later = scheduleSummary(demo, owner, Date.UTC(2026, 11, 12));
+  assert.deepEqual(later.upcoming.map(({ id }) => id), [9]);
+  assert.equal(later.minutes, 360);
+  assert.deepEqual(scheduleSummary(demo, "empty@harbor.example", 0), {
+    confirmed: 0, pending: 0, minutes: 0, unavailable: 0, upcoming: [],
+  });
+});
 
 test("request summary separates withdrawals and search matches exact IDs or activities", () => {
   const requests = [

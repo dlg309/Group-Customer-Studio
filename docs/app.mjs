@@ -5,6 +5,7 @@ import { decideWithProposal, requestChange, staffingSettings, submitBatch } from
 import { getStaffing, proposalForm, readPreferences, recommendationRows, requestControls, selectionSummary, staffingUI, volunteerPlanner } from "./planning-ui.mjs";
 import { mountCalendar } from "./calendar.mjs";
 import { matchesRequest, requestStatus, summarizeRequests } from "./request-view.mjs";
+import { scheduleSummary } from "./schedule-summary.mjs";
 
 const KEY = "harbor-helpers-demo-v3";
 const LEGACY_KEY = "harbor-helpers-demo-v1";
@@ -20,6 +21,7 @@ let currentReceipt = null;
 let filter = "pending";
 let sort = "newest";
 let calendarView;
+let personalCalendar;
 let requestStatusFilter = "all";
 let requestSearch = "";
 
@@ -64,6 +66,7 @@ function signIn(account) {
   requestSearch = "";
   filter = "pending";
   calendarView = undefined;
+  personalCalendar = undefined;
   message("Signed in as " + account.name + ".");
   render();
   app.querySelector("h1")?.focus();
@@ -222,14 +225,35 @@ function notifications() {
 }
 
 function calendarEntries(requests, plans = {}) {
-  return requests.map((item) => {
+  return requests.flatMap((item) => {
     const shift = SHIFTS.find((slot) => slot.id === item.shiftId);
+    if (!shift?.start || !shift.end || item.withdrawn) return [];
     const recommended = plans[item.shiftId]?.shortlist.includes(item.id);
-    return { id: item.id, name: item.label, shift: shift.label, status: item.status,
+    return [{ id: item.id, name: item.label, shift: shift.label, status: item.status,
       label: LABELS[item.status], recommended,
       detail: recommended ? "Recommended to meet required coverage." : "",
-      date: shiftDate(demo, shift.id), start: shift.start, end: shift.end };
+      date: shiftDate(demo, shift.id), start: shift.start, end: shift.end }];
   });
+}
+
+function personalSchedule() {
+  const summary = scheduleSummary(demo, demo.accountEmail, Date.now());
+  const next = summary.upcoming[0];
+  const hours = Math.floor(summary.minutes / 60);
+  const remainder = summary.minutes % 60;
+  const duration = `${hours} h${remainder ? ` ${remainder} min` : ""}`;
+  return `${volunteerNav("personal")}<header class="page-heading"><h1>My Schedule</h1><p>Pending and confirmed shifts in Eastern time.</p></header>
+    <dl class="request-totals" aria-label="Schedule summary">
+      <div><dt>Confirmed shifts</dt><dd>${summary.confirmed}</dd></div>
+      <div><dt>Pending shifts</dt><dd>${summary.pending}</dd></div>
+      <div><dt>Confirmed scheduled volunteer hours</dt><dd>${summary.unavailable === summary.confirmed && summary.confirmed > 0 ? "Unavailable" : duration}</dd>
+      ${summary.unavailable ? "<p>Confirmed shifts with unavailable times are excluded from the hours.</p>" : ""}</div>
+    </dl>
+    <section class="panel next-shift" aria-labelledby="next-shift-title"><h2 id="next-shift-title">Next confirmed shift</h2>
+      ${next ? `<p><strong>${escapeHTML(next.shift.label)}</strong></p><p>${requestDateTime(next.shift)}</p>
+        <p>${next.shift.location ? escapeHTML(next.shift.location) : "Location unavailable"}</p>` : "<p>No upcoming confirmed shift with schedule details.</p>"}
+    </section>
+    <section id="personal-calendar" class="week-calendar"></section>`;
 }
 
 function capacityCards() {
@@ -373,9 +397,11 @@ function render() {
   }
   else if (screen === "notifications") app.innerHTML = notifications();
   else if (screen === "personal") {
-    app.innerHTML = `${volunteerNav("personal")}<header class="page-heading"><h1>My Schedule</h1><p>Pending and confirmed shifts in Eastern time.</p></header><section id="personal-calendar" class="week-calendar"></section>`;
+    app.innerHTML = personalSchedule();
     const entries = calendarEntries(ownRequests(demo, demo.accountEmail));
-    mountCalendar(document.querySelector("#personal-calendar"), entries, entries.find((item) => item.status !== "rejected")?.date ?? shiftDate(demo, SHIFTS[0].id), { inspect: true });
+    const initial = personalCalendar?.initial ?? entries.find((item) => item.status !== "rejected")?.date ?? shiftDate(demo, SHIFTS[0].id);
+    const view = mountCalendar(document.querySelector("#personal-calendar"), entries, initial, { ...personalCalendar?.view?.(), inspect: true });
+    personalCalendar = { initial, view };
   }
   else {
     app.innerHTML = customer();
@@ -591,5 +617,5 @@ resetButton.addEventListener("click", async () => {
 window.addEventListener("storage", (event) => {
   if (event.key !== KEY) return;
   load();
-  if (demo.role === "admin" || screen === "mine" || screen === "receipt" || demo.preferences?.[demo.accountEmail]) render();
+  if (demo.role === "admin" || ["mine", "receipt", "personal"].includes(screen) || demo.preferences?.[demo.accountEmail]) render();
 });

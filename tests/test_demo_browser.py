@@ -117,6 +117,12 @@ def test_demo_batch_and_change_proposal(page, demo_url, width):
     )
     page.get_by_role("button", name="My Schedule").click()
     expect(page.get_by_role("region", name="Weekly schedule")).to_be_visible()
+    expect(page.locator('dl[aria-label="Schedule summary"] dd')).to_have_text(
+        ["0", "2", "0 h"]
+    )
+    expect(page.get_by_role("region", name="Next confirmed shift")).to_contain_text(
+        "No upcoming confirmed shift"
+    )
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
@@ -249,6 +255,16 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     expect(page.get_by_role("region", name="Current status")).to_contain_text(
         "A place is reserved for you"
     )
+    page.get_by_role("button", name="My Schedule").press("Enter")
+    schedule_counts = page.locator('dl[aria-label="Schedule summary"] dd')
+    expect(schedule_counts).to_have_text(["1", "0", "2 h"])
+    next_shift = page.get_by_role("region", name="Next confirmed shift")
+    expect(next_shift).to_contain_text("Garden crew")
+    expect(next_shift).to_contain_text("10:30–12:30 Eastern time")
+    expect(next_shift).to_contain_text("East pier garden")
+    page.get_by_role("button", name="Next week").click()
+    expect(schedule_counts).to_have_text(["1", "0", "2 h"])
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     page.get_by_role("button", name="Switch account").click()
     sign_in(page, "volunteer")
@@ -256,6 +272,9 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     expect(page.get_by_role("article").filter(has_text="Request #6")).to_contain_text(
         "Declined"
     )
+    page.get_by_role("button", name="My Schedule").click()
+    expect(schedule_counts).to_have_text(["0", "0", "0 h"])
+    expect(next_shift).to_contain_text("No upcoming confirmed shift")
 
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Reset demo").click()
