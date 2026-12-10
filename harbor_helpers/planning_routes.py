@@ -2,6 +2,8 @@
 
 import json
 from contextlib import closing
+from datetime import date
+from itertools import combinations
 from pathlib import Path
 from secrets import token_urlsafe
 
@@ -10,6 +12,7 @@ from flask import (
     abort,
     current_app,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -18,7 +21,7 @@ from flask import (
 )
 
 from .forms import valid_csrf
-from .planning import minutes, recommend, request_conflict, staffing
+from .planning import minutes, overlaps, recommend, request_conflict, staffing
 from .presentation import SHIFT_DETAILS
 from .store import STATUS_LABELS, DecisionError
 
@@ -72,13 +75,17 @@ def active_rows(rows, owner):
 def preferences(form, slots):
     availability = []
     dates = {slot["date"] for slot in slots.values()}
-    for day in form.getlist("day"):
-        if day not in dates:
-            raise DecisionError("Choose an available day from the schedule.", 400)
-        start, end = form.get(f"start-{day}", ""), form.get(f"end-{day}", "")
-        if len(start) != 5 or len(end) != 5 or minutes(start) >= minutes(end):
-            raise DecisionError("Enter a start time before its end time.", 400)
-        availability.append((day, start, end))
+    for prefix in ("", "extra-"):
+        for day in form.getlist(prefix + "day"):
+            if day not in dates:
+                raise DecisionError("Choose an available day from the schedule.", 400)
+            start, end = (
+                form.get(f"{prefix}start-{day}", ""),
+                form.get(f"{prefix}end-{day}", ""),
+            )
+            if len(start) != 5 or len(end) != 5 or minutes(start) >= minutes(end):
+                raise DecisionError("Enter a start time before its end time.", 400)
+            availability.append((day, start, end))
     goal = int(form["goal"])
     activities = [int(value) for value in form.getlist("activity")]
     if not availability or not 1 <= goal <= 40 or not set(activities) <= slots.keys():
@@ -110,17 +117,20 @@ def record_event(db, request_id, action, shift=None):
     )
 
 
+def save_preferences(db, owner, settings):
+    db.execute(
+        """INSERT INTO planning_volunteers VALUES (?, ?)
+           ON CONFLICT (owner) DO UPDATE SET preferences = excluded.preferences""",
+        (owner, json.dumps(settings)),
+    )
+
+
 def update(db, store, view, owner, slots, rows):
     form = request.form
     action = form.get("action")
     shift_id = int(form.get("shift", "0"))
     if action == "preferences" and view == "volunteer":
-        payload = json.dumps(preferences(form, slots))
-        db.execute(
-            """INSERT INTO planning_volunteers VALUES (?, ?)
-               ON CONFLICT (owner) DO UPDATE SET preferences = excluded.preferences""",
-            (owner, payload),
-        )
+        save_preferences(db, owner, preferences(form, slots))
         return "Schedule recommendations updated."
     if action == "submit" and view == "volunteer":
         selected = [int(value) for value in form.getlist("shift_ids")]
@@ -130,8 +140,17 @@ def update(db, store, view, owner, slots, rows):
             or len(set(selected)) != len(selected)
         ):
             raise DecisionError("Choose one or more distinct dated shifts.", 400)
+        if any(
+            overlaps(slots[left], slots[right])
+            for left, right in combinations(selected, 2)
+        ):
+            raise DecisionError(
+                "Selected shifts overlap. Choose separate time slots.", 400
+            )
         for shift in selected:
             submit(db, store, owner, form.get("label", ""), shift)
+        if "goal" in form:
+            save_preferences(db, owner, preferences(form, slots))
         return "Selected requests submitted for review."
     if action == "staff" and view == "coordinator" and shift_id in slots:
         capacity, coverage = int(form["capacity"]), int(form["coverage"])
@@ -233,6 +252,48 @@ def update(db, store, view, owner, slots, rows):
     return "Request history updated."
 
 
+def volunteer_suggestion(slots, settings, active):
+    return recommend(
+        list(slots.values()),
+        settings["availability"],
+        settings["activities"],
+        settings["goal"] * 60,
+        active,
+    )
+
+
+@planning.post("/preview/")
+def preview():
+    if not valid_csrf():
+        abort(400)
+    store = current_app.extensions["coordinator_store"]
+    with closing(store.connect()) as db:
+        db.executescript(SCHEMA)
+        db.execute("BEGIN")
+        slots, rows = snapshot(db)
+        try:
+            settings = preferences(request.form, slots)
+        except (ValueError, KeyError) as exc:
+            return jsonify(error=str(exc)), 400
+        active = {
+            row["shift_id"] for row in active_rows(rows, session.get("planning_owner"))
+        }
+        return jsonify(
+            suggested=volunteer_suggestion(slots, settings, active),
+            compatible=[
+                slot["id"]
+                for slot in slots.values()
+                if slot["id"] not in active
+                and any(
+                    day == slot["date"]
+                    and start <= slot["start"]
+                    and slot["end"] <= end
+                    for day, start, end in settings["availability"]
+                )
+            ],
+        )
+
+
 @planning.route("/<view>/", methods=["GET", "POST"])
 def schedule(view):
     if view not in {"volunteer", "coordinator"}:
@@ -280,13 +341,11 @@ def schedule(view):
                 (row["id"],),
             ).fetchall()
         active = {row["shift_id"] for row in active_rows(rows, owner)}
-        suggested = recommend(
-            list(slots.values()),
-            settings["availability"],
-            settings["activities"],
-            settings["goal"] * 60,
-            active,
-        )
+        suggested = volunteer_suggestion(slots, settings, active)
+        windows = {}
+        for day, start, end in settings["availability"]:
+            windows.setdefault(day, []).append((start, end))
+        dates = sorted({slot["date"] for slot in slots.values()})
         availability = [
             (profile["owner"], *window)
             for profile in db.execute(
@@ -337,12 +396,13 @@ def schedule(view):
                 "id": row["id"],
                 "name": row["volunteer_label"],
                 "status": row["status"],
-                "label": STATUS_LABELS[row["status"]]
-                + (
-                    " · Recommended"
-                    if row["id"] in plans[row["shift_id"]]["shortlist"]
-                    else ""
-                ),
+                "label": STATUS_LABELS[row["status"]],
+                "recommended": row["id"] in plans[row["shift_id"]]["shortlist"]
+                and view == "coordinator",
+                "detail": "Recommended to meet required coverage."
+                if row["id"] in plans[row["shift_id"]]["shortlist"]
+                and view == "coordinator"
+                else "",
                 "shift": slots[row["shift_id"]]["label"],
                 **{
                     field: slots[row["shift_id"]][field]
@@ -368,10 +428,18 @@ def schedule(view):
             status_filter=status_filter,
             error=error,
             settings=settings,
-            windows={day: (start, end) for day, start, end in settings["availability"]},
+            windows=windows,
+            day_labels={
+                day: date.fromisoformat(day).strftime("%a, %b %d") for day in dates
+            },
+            durations={
+                key: minutes(slot["end"]) - minutes(slot["start"])
+                for key, slot in slots.items()
+            },
+            pending_count=sum(row["status"] == "pending" for row in rows),
             suggested=suggested,
             plans=plans,
             active=active,
             entries=entries,
-            dates=sorted({slot["date"] for slot in slots.values()}),
+            dates=dates,
         ), code

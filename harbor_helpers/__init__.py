@@ -36,9 +36,15 @@ def create_app(config=None, *, store=None):
         relative_time=relative_time, exact_utc=exact_utc, schedule_order=schedule_order
     )
 
-    @app.get("/calendar-assets/<name>")
+    @app.get("/calendar-assets/<path:name>")
     def calendar_asset(name):
-        if name not in {"calendar.mjs", "calendar.css"}:
+        if name not in {
+            "calendar.mjs",
+            "calendar.css",
+            "workspace.css",
+            "fonts/InterVariable.woff2",
+            "flask-planning.mjs",
+        }:
             abort(404)
         return send_from_directory(Path(app.root_path).parent / "docs", name)
 

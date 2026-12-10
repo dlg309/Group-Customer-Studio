@@ -153,3 +153,13 @@ To rerun the browser-inclusive suite against this checkout from a regular Mac Te
 ```sh
 env -u HARBOR_PAGES_TEST_URL .venv/bin/python -m pytest -q
 ```
+
+### Integration with PR #17
+
+I integrated the volunteer dashboard and receipt changes with main at `42d0cb6`. I resolved four conflicts. In `docs/app.mjs`, I kept the new workspace navigation, My Schedule, Notifications, and live recommendations alongside the dashboard filters, focus return, and native print action. In `docs/style.css`, the new workspace styles remain the base, and the dashboard and receipt additions use the forest-green theme tokens. The print rules now hide the workspace navigation. The browser and Flask test conflicts retain the new Find Shifts and proposal labels alongside the dashboard, receipt and printing checks.
+
+The integration passed 80 non-browser pytest cases, 11 Node tests, Ruff, Prettier and Git whitespace checks. Pytest collected 116 cases. The workspace's Chromium launch stopped at a macOS permission error, leaving 36 browser cases to run on a regular Mac Terminal. The earlier two passing print cases and the two reviewed PDFs are pre-integration evidence.
+
+```sh
+env -u HARBOR_PAGES_TEST_URL .venv/bin/python -m pytest -q
+```

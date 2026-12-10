@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from os import environ
@@ -23,16 +24,27 @@ def demo_url():
             thread.join()
 
 
-def test_demo_batch_and_change_proposal(page, demo_url):
+@pytest.mark.parametrize("width", [320, 390, 768, 1280, 1440])
+def test_demo_batch_and_change_proposal(page, demo_url, width):
+    # Wednesday's two demo dates fall in one Monday–Sunday planning week.
+    page.clock.set_fixed_time(datetime(2026, 12, 9, 12, tzinfo=UTC))
+    page.set_viewport_size({"width": width, "height": 900})
     page.goto(demo_url)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     sign_in(page, "volunteer")
-    planner = page.get_by_role("heading", name="Plan my week").locator("..")
+    planner = page.get_by_role("heading", name="Availability", exact=True).locator("..")
     planner.locator('input[name="day"]').first.check()
     planner.locator('input[name="day"]').last.check()
     planner.locator('input[name="activity"][value="1"]').check()
     planner.locator('input[name="activity"][value="3"]').check()
-    page.get_by_role("button", name="Find matching shifts").click()
-    expect(page.locator('#batch-form input[name="shift"]:checked')).to_have_count(2)
+    selected = page.locator('#batch-form input[name="shift"]:checked')
+    expect(selected).to_have_count(2)
+    expect(page.locator(".recommendation-summary")).to_have_text("2 selected · 4h")
+    planner.locator('input[name="goal"]').fill("2")
+    expect(selected).to_have_count(1)
+    planner.locator('input[name="goal"]').fill("4")
+    expect(selected).to_have_count(2)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.get_by_label("Name for these requests").fill("Sparrow")
     page.get_by_role("button", name="Submit selected requests").click()
     expect(page.get_by_role("heading", name="My Requests")).to_be_visible()
@@ -41,13 +53,34 @@ def test_demo_batch_and_change_proposal(page, demo_url):
 
     page.get_by_role("button", name="Switch account").click()
     sign_in(page, "coordinator")
+    settings = page.locator("#settings")
+    expect(settings.locator("form").first).not_to_be_visible()
+    calendar = page.get_by_role("region", name="Weekly schedule")
+    event = calendar.get_by_role("button").filter(has_text="Finch")
+    event.press("Enter")
+    inspector = page.get_by_role("dialog", name="Request details")
+    expect(inspector).to_contain_text("Recommended to meet required coverage")
+    inspector.get_by_role("button", name="Close").press("Escape")
+    expect(event).to_be_focused()
+    expect(inspector).not_to_be_visible()
+    page.get_by_role("link", name="Pending requests").click()
     queue = page.get_by_role("region", name="Request queue")
     item = queue.get_by_role("listitem").filter(has_text="REQUEST #5")
-    item.get_by_label("Alternative shift").select_option("2")
+    proposal = item.get_by_label("Alternative shift")
+    expect(proposal).to_be_visible()
+    assert proposal.evaluate(
+        "(node) => node.getBoundingClientRect().right <= node.closest('li').getBoundingClientRect().right + 1"
+    )
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    proposal.select_option("2")
     item.get_by_role("button", name="Send Proposal").click()
     expect(item.get_by_role("button", name="Edit Proposal")).to_be_visible()
     page.get_by_role("button", name="Switch account").click()
     sign_in(page, "volunteer")
+    page.get_by_role("button", name="Notifications (1)").click()
+    expect(page.get_by_text("Schedule change awaiting your response.")).to_be_visible()
+    expect(page.get_by_text("Original shift", exact=True)).to_be_visible()
+    expect(page.get_by_text("Proposed shift", exact=True)).to_be_visible()
     page.get_by_role("button", name="My Requests").click()
     original = page.get_by_role("article").filter(
         has=page.get_by_role("heading", name="Request #5", exact=True)
@@ -82,6 +115,9 @@ def test_demo_batch_and_change_proposal(page, demo_url):
     expect(steps.locator('[aria-current="step"]')).to_have_text(
         "Pending review · Current"
     )
+    page.get_by_role("button", name="My Schedule").click()
+    expect(page.get_by_role("region", name="Weekly schedule")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def sign_in(page, account):
@@ -156,9 +192,7 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     sign_in(page, "volunteer")
     page.get_by_role("button", name="My Requests").click()
     expect(page.get_by_text("You have no requests yet.")).to_be_visible()
-    page.get_by_role("navigation", name="Volunteer navigation").get_by_role(
-        "button", name="Request a shift"
-    ).click()
+    page.get_by_role("button", name="Find Shifts").click()
     date_choice = page.get_by_label("Volunteer date")
     date_choice.select_option(index=1)
     expect(page.get_by_role("radio", name="Garden crew")).to_have_count(0)

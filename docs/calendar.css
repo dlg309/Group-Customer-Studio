@@ -2,7 +2,7 @@
   margin-block: 1.5rem 2rem;
   padding: clamp(.65rem, 2vw, 1.2rem);
   border: 1px solid var(--week-border, #315365);
-  border-radius: .8rem;
+  border-radius: var(--radius, .4rem);
   background: var(--week-surface, #0e2939);
 }
 .week-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -11,7 +11,7 @@
 .week-scroll { max-inline-size: 100%; overflow: auto; border: 1px solid var(--week-border, #315365); }
 .week-grid { display: grid; grid-template-columns: var(--week-columns); }
 .week-column { border-inline-end: 1px solid var(--week-border, #315365); }
-.week-heading { min-block-size: 3.25rem; margin: 0; padding: .45rem .3rem; font: inherit; font-weight: 700; }
+.week-heading { min-block-size: 2.65rem; margin: 0; padding: .45rem .3rem; font: inherit; font-weight: 700; }
 .week-timeline, .week-hours { block-size: calc(var(--hour-count) * 3rem); }
 .week-timeline {
   display: flow-root;
@@ -19,6 +19,8 @@
   background: repeating-linear-gradient(to bottom, var(--week-border, #315365) 0 1px, transparent 1px 3rem);
 }
 .week-hours > div { block-size: 3rem; padding: .2rem; font-size: .78rem; }
+.week-overflow-hint { margin: .4rem 0 0; font-size: .78rem; color: var(--muted, inherit); }
+.week-recommendation { font-weight: 700; }
 .week-empty { margin: .4rem; font-size: .78rem; }
 .week-event {
   position: absolute;
@@ -26,6 +28,7 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
+  gap: .1rem;
   min-width: 0;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -50,7 +53,7 @@
 .week-day-picker { display: none; }
 .week-details:empty { display: none; }
 .week-details { margin: .65rem 0 0; }
-@media (max-width: 700px) {
+@media (max-width: 860px) {
   .week-day-picker { display: block; margin-bottom: .65rem; }
   .week-grid { grid-template-columns: 3.5rem minmax(var(--day-width), 1fr); }
   .week-other-day { display: none; }

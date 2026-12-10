@@ -42,6 +42,32 @@ def test_available_hours_goal_coverage_and_split():
     )
 
 
+def test_preview_supports_two_windows_without_committing_preferences(app, store):
+    client = app.test_client()
+    assert client.get("/planning/volunteer/").status_code == 200
+    with client.session_transaction() as session:
+        csrf = session["csrf"]
+    preview = client.post(
+        "/planning/preview/",
+        data={
+            "csrf": csrf,
+            "day": "2026-12-12",
+            "extra-day": "2026-12-12",
+            "start-2026-12-12": "08:00",
+            "end-2026-12-12": "09:00",
+            "extra-start-2026-12-12": "09:00",
+            "extra-end-2026-12-12": "12:00",
+            "activity": "2",
+            "goal": "3",
+        },
+    )
+    assert preview.json == {"suggested": [2], "compatible": [2]}
+    assert "Choose availability to see compatible shifts." in client.get(
+        "/planning/volunteer/"
+    ).get_data(as_text=True)
+    assert len(store.dashboard("all")[1]) == 4
+
+
 def test_batch_proposal_response_and_capacity_are_persisted(app, store):
     volunteer = app.test_client()
     coordinator = app.test_client()
@@ -72,7 +98,7 @@ def test_batch_proposal_response_and_capacity_are_persisted(app, store):
     assert (
         volunteer.get("/planning/volunteer/")
         .get_data(as_text=True)
-        .count("· Recommended")
+        .count("<span data-recommendation >")
         == 2
     )
     send(
@@ -103,7 +129,9 @@ def test_batch_proposal_response_and_capacity_are_persisted(app, store):
         "coordinator",
         {"action": "propose", "request_id": "5", "shift": "1"},
     )
-    assert "Proposed:" in volunteer.get("/planning/volunteer/").get_data(as_text=True)
+    assert "Proposed shift" in volunteer.get("/planning/volunteer/").get_data(
+        as_text=True
+    )
     proposal = volunteer.get("/shifts/requests/5").get_data(as_text=True)
     assert "Sat, Dec 12 · 9:00 AM – 12:00 PM Eastern time" in proposal
     assert (

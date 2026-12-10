@@ -47,6 +47,12 @@ Pending requests reserve no places. Only confirmed requests consume capacity. A 
 - The [Pages demo](https://dlg309.github.io/Group-Customer-Studio/) uses a JavaScript planning engine and persistent simulated browser accounts. The local Flask [volunteer planner](http://127.0.0.1:5182/planning/volunteer/) and [coordinator planner](http://127.0.0.1:5182/planning/coordinator/) use Python, the same SQLite request and receipt history, and an additive planning schema that initializes on first use. The local planner recognizes volunteers by browser session. Keep it on loopback.
 - Split points are planning suggestions for the three seeded slots. Negotiation proposes existing slots and does not create new shifts. Availability and the hour goal drive recommendations; a volunteer can choose different slots before submitting. Staffing recommendations are recomputed from the saved preferences and current requests.
 
+## Local workspace review
+
+Start the Flask server on port 5182 using the commands below. Open the [volunteer workspace](http://127.0.0.1:5182/planning/volunteer/) or [coordinator workspace](http://127.0.0.1:5182/planning/coordinator/). To preview the browser demo separately, run `python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open [localhost:8000](http://127.0.0.1:8000/).
+
+Both workspaces use the bundled Inter font and the same forest-green palette. Availability changes preview compatible slots and selected hours. To test a change proposal, submit a request as a volunteer, propose a different shift as coordinator, then return to **Notifications** or **My Requests** to review the original and proposed hours. A replacement stays pending until a coordinator approves it.
+
 ## Run in the VS Code terminal
 
 Use Python 3.11. Run commands from this repository's root. Node.js/npm is needed for the CSS formatting check.

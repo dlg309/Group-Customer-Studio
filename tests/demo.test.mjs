@@ -147,6 +147,13 @@ test("declining a proposal keeps the original pending; editing and withdrawing r
   assert.equal(openPlaces(demo, 3), 2);
 });
 
+test("a batch refuses overlapping requests without saving either slot", () => {
+  const demo = { ...freshDemo(Date.UTC(2026, 11, 9)), role: "customer", accountEmail: VOLUNTEER };
+  assert.throws(() => submitBatch(demo, "Sparrow", [1, 2], Date.UTC(2026, 11, 9)), /Selected shifts overlap/);
+  assert.equal(demo.requests.length, 4);
+  assert.equal(ownRequests(demo, VOLUNTEER).length, 0);
+});
+
 test("a submitted slot must match the chosen date", () => {
   const now = Date.UTC(2026, 11, 8);
   const demo = { ...freshDemo(now), role: "customer" };
