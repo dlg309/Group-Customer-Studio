@@ -275,3 +275,43 @@ Each member's article links the actual app/run instructions, code, individual co
 - Diego's open [PR #10](https://github.com/dlg309/Group-Customer-Studio/pull/10) lists `docs/app.mjs`, `docs/demo.mjs`, and `docs/style.css`. All three resulting file versions in its current diff match `main` at `c8c86fa`, and it has the same head commit as merged PR #9. The planned receipt changes would touch two of those files. Recheck PR #10 before final integration and preserve any new scheduling or analytics changes if its head moves.
 - Anabhayan's open [PR #5](https://github.com/dlg309/Group-Customer-Studio/pull/5) and [PR #7](https://github.com/dlg309/Group-Customer-Studio/pull/7) both edit `SPEC.md` and `README.md`. PR #7 is based on PR #5's branch and carries forward the evidence from superseded [PR #6](https://github.com/dlg309/Group-Customer-Studio/pull/6). Preserve their earlier review record and this dated addendum if the documents are combined. PR #5 describes a receipt redirect in S1. Reconcile that wording with the current intake redirect and proposed explicit receipt link before final integration.
 - **Baseline checks.** In the [live GitHub Pages demo](https://dlg309.github.io/Group-Customer-Studio/), a fictional Supply sorting request showed Pending review and one timestamped event. Switching to Admin, confirming it, and returning to Customer showed Confirmed and both events on the same receipt. Neither receipt view had a progression section. On the local baseline, 70 non-browser pytest cases and four Node rule tests passed. The local Playwright suite stopped at Chromium launch because of a macOS permission error. These are baseline observations and checks. Human feedback, team approval, and verification of the proposed changes are pending.
+
+## 8. Member C volunteer dashboard and receipts — December 9, 2026
+
+**Proposed by Jasdeep Nagra on `jasdeep/volunteer-dashboard` from `9280076`.** The baseline includes the weekly scheduling and simulated accounts from [PR #13](https://github.com/dlg309/Group-Customer-Studio/pull/13), planning and shift negotiation from [PR #14](https://github.com/dlg309/Group-Customer-Studio/pull/14), and receipt tracking and the Flask intake handoff from [PR #15](https://github.com/dlg309/Group-Customer-Studio/pull/15). Section 7 records the earlier work in its original context.
+
+Jasdeep approved Section 8 and the Member C contribution plan before implementation. [Issue #16](https://github.com/dlg309/Group-Customer-Studio/issues/16) tracks the approved work. The current implementation scope covers Stages 1 and 2.
+
+### Current scope and data
+
+| Surface | Existing source and scope |
+| --- | --- |
+| Public browser demo | The current simulated account is stored in `sessionStorage`. Accounts, requests and history persist in `localStorage` in that browser profile. My Requests and receipt lookup use `ownRequests()`. Shift dates come from the saved demo's start date and slot offsets, with slot times and locations from `docs/demo.mjs`. Coordinator decisions on completed requests stay final in this demo. |
+| Flask | The planner scopes requests to its browser session, while ordinary intake uses fictional labels and links to individual receipts. Improve those receipts using the existing SQLite read snapshot and the fixed schedule in `SHIFT_DETAILS`. Preserve the planner, direct receipt routes and the intake redirect. Confirmed or declined requests may be reopened through the existing coordinator workflow. |
+
+Reuse the theme, data, routes and controls. Keep this work at the presentation layer apart from a read-only receipt lookup for existing proposal data if needed. Keep the current storage formats, database schema, timestamps, validation, capacity and decision rules. Use the existing dependencies and local/browser capabilities.
+
+### Stage 1 — Public My Requests dashboard
+
+**Design.** A table makes fields easy to compare on desktop but gives the existing proposal and editing controls little room on phones. Keep responsive cards, with activity, status, request ID and schedule easy to scan. Keep receipt access visible and group secondary actions and history within each card.
+
+**Acceptance.** Show Total, Pending review, Confirmed, Declined and Withdrawn counts for the signed-in volunteer's full request list. Each request counts in one status, with Withdrawn taking precedence over its stored declined status. Add a labeled status selector and a labeled search that accepts IDs such as `5`, `#5` and `Request #5`, or a case-insensitive activity name or fragment. ID searches match the whole ID. Search and status filters work together and leave totals intact. Keep the current request ordering and distinguish a new account with no requests from a search with no matches. Offer **Request a shift** in the first case and **Clear filters** in the second. Keep filters while viewing a receipt and returning, and clear them when changing accounts. Preserve keyboard focus while filtering, and restore focus to the receipt button on return when visible, with the dashboard heading as a fallback.
+
+### Stage 2 — Public and Flask receipts
+
+**Design.** A single progression with a step for every event grows with each change. Keep the two-step current progression and use a separate compact timeline with event descriptions and timestamps. Place the status and schedule together, let history use the available width, and stack sections on narrow screens.
+
+**Acceptance.** Show request ID, volunteer label, activity, Eastern date and time, and location from the current surface's own schedule. Show available fields when metadata is incomplete and give a clear fallback for missing details. Keep exactly one visible and programmatic current step. Explain that a current active confirmation reserves a place and that pending, declined, withdrawn and reopened-pending requests have no current reservation. Identify any active alternate shift as a proposal awaiting a response, and keep its date/time distinct from the selected shift. Preserve historical proposal actions and replacement links from saved data. A replacement has its own status and starts pending under the existing rules. Label reopening only for recorded Flask transitions, and preserve the event order and exact timestamps from each history source. Keep the existing Flask success link, missing-receipt response and keyboard navigation.
+
+### Stage 3 — Optional print and calendar export
+
+Each stretch goal can be deferred independently. Neither is a condition for completing or merging the dashboard and receipt changes.
+
+- **Print or save as PDF.** Use the browser print dialog and receipt-scoped print styles. Include the request, schedule, current status and visible history. Hide site navigation and interactive controls on paper. Check print preview for a receipt that spans more than one page.
+- **Calendar download.** Offer a single downloadable `.ics` event only for an active confirmed request with a valid date, start and end time on a supported surface. Interpret schedule times in `America/New_York` and export equivalent UTC start and end values so the event imports correctly in other time zones and across daylight saving time. Use a stable event ID and include the activity and existing location where available. Omit the download for pending, declined, withdrawn, reopened-pending or invalid schedules. Verify imported start/end times using winter and summer examples before shipping.
+
+### Regression and merge checkpoints
+
+- **Dashboard.** Cover mixed statuses, two accounts, combined filters, ID and activity searches, and both empty states. Verify saved requests after reload, existing edit/withdraw and proposal accept/decline flows, and links to replacements. Check keyboard focus and overflow at 320 px and desktop widths.
+- **Receipts.** Cover pending, confirmed, declined, withdrawn, proposals and replacements in the supported flows. In Flask, exercise reopen and subsequent decisions, restart with a temporary SQLite database, verify old or incomplete schedule data, and keep intake success and 404 checks. Check timeline order, timestamps, focus, wrapping and reservation copy.
+- Review and verify Stage 1 and Stage 2 as separate changes, each ready to merge on its own. Prioritize those two stages for the December 10 presentation. Run the relevant Playwright checks, both existing suites (`python -m pytest -q` and `node --test tests/demo.test.mjs`), Ruff, applicable Prettier and `git diff --check` before proposing a merge. If time is short, stop at the last verified stage.

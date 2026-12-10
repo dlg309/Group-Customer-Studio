@@ -93,4 +93,34 @@ request ownership, and shift negotiation functionality.
 - All three merge conflicts were resolved.
 
 These results verify the combined local implementation.
-Deployed website verification remains pending.
+Deployed verification followed after PR #15 merged.
+
+### Deployed verification after PR #15
+
+I manually checked request #5 on the [deployed GitHub Pages demo](https://dlg309.github.io/Group-Customer-Studio/) after [PR #15](https://github.com/dlg309/Group-Customer-Studio/pull/15) merged. I used the fictional volunteer name **Luka** for **Supply sorting** on **Sunday, December 13, 2026**. The request progressed from **Pending review** to **Confirmed**, and the receipt displayed both recorded timestamps. This walkthrough covers the deployed request and receipt flow.
+
+## Final Member C contribution plan — December 9, 2026
+
+The [specification addendum](SPEC.md#8-member-c-volunteer-dashboard-and-receipts--december-9-2026) records the design choices and acceptance checks for the next round. I plan to work from `9280076` on `jasdeep/volunteer-dashboard`.
+
+I approved Section 8 and this plan before implementation. [Issue #16](https://github.com/dlg309/Group-Customer-Studio/issues/16) tracks the dashboard and receipt work.
+
+1. Improve **My Requests** in the public demo. Add account-specific counts, status filters and ID or activity search. Keep the request cards usable on phones and preserve the existing scheduling and request actions. Verify this change on its own.
+2. Improve the receipt layouts in the public demo and Flask. Show the existing shift details, make the reservation status explicit, and make progression and timestamped history easier to scan. Verify that the receipts still handle each app's supported proposal, withdrawal, replacement and reopening flows. This is a separate review and merge checkpoint.
+3. Consider native print/save as PDF and a calendar download for active confirmed requests after the first two stages are verified. Either can be deferred for the presentation.
+
+For the December 10 presentation, I’ll use the latest verified build and demonstrate My Requests and the receipt updates as each stage is ready. New-stage verification and feedback will be recorded after they happen.
+
+### Proposed GitHub issue
+
+**Member C — Improve My Requests and volunteer receipts**
+
+**Description**
+
+Following [Issue #12](https://github.com/dlg309/Group-Customer-Studio/issues/12) and [PR #15](https://github.com/dlg309/Group-Customer-Studio/pull/15), make it easier for volunteers to find a request, see whether they have a reserved place, and understand changes to their shift.
+
+- [ ] Public My Requests. Add per-account status counts, status filters, ID or activity search, and responsive cards with clear empty and no-results states.
+- [ ] Public and Flask receipts. Improve the layout, show the available date, time and location, and make the current reservation and timestamped history easier to read. Preserve each app's existing proposal, withdrawal, reopening and replacement behavior where supported.
+- [ ] Verify each core stage independently. Check keyboard navigation, phone and desktop layouts, account isolation, existing request actions and stored history.
+
+Optional follow-ups are native print/save as PDF and an Eastern-time calendar export for confirmed active requests. The core stages can merge independently with the existing storage, scheduling and decision rules.
