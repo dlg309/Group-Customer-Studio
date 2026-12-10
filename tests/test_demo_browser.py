@@ -111,7 +111,9 @@ def test_demo_accounts_calendar_and_tracking(page, demo_url, width):
     sign_in(page, "volunteer")
     page.get_by_role("button", name="My Requests").click()
     expect(page.get_by_text("You have no requests yet.")).to_be_visible()
-    page.get_by_role("button", name="Request a shift").click()
+    page.get_by_role("navigation", name="Volunteer navigation").get_by_role(
+        "button", name="Request a shift"
+    ).click()
     date_choice = page.get_by_label("Volunteer date")
     date_choice.select_option(index=1)
     expect(page.get_by_role("radio", name="Garden crew")).to_have_count(0)
@@ -246,4 +248,59 @@ def test_demo_receipt_progression_and_focus(page, demo_url, width):
     expect(steps.get_by_text("Pending review · Complete")).to_be_visible()
     expect(events).to_have_count(2)
     expect(events.first).to_have_attribute("datetime", submitted_at)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_my_requests_counts_search_and_keyboard(page, demo_url, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(demo_url)
+    page.evaluate("""() => {
+        const key = "harbor-helpers-demo-v3";
+        const demo = JSON.parse(localStorage.getItem(key));
+        const now = demo.createdAt;
+        [[5,1,"pending",false], [51,2,"approved",false], [52,1,"rejected",false],
+         [53,1,"rejected",true], [54,3,"approved",false]].forEach(
+            ([id,shiftId,status,withdrawn]) => demo.requests.push({
+                id, shiftId, status, withdrawn, label: "Test volunteer",
+                owner: id === 54 ? "other@harbor.example" : "volunteer@harbor.example",
+                history: [{ from: null, to: "pending", at: now },
+                    ...(status === "pending" ? [] : [{ from: "pending", to: status, at: now }])]
+            })
+        );
+        demo.nextId = 55;
+        localStorage.setItem(key, JSON.stringify(demo));
+    }""")
+    page.reload()
+    sign_in(page, "volunteer")
+    page.get_by_role("button", name="My Requests").click()
+    totals = page.locator(".request-totals dd")
+    expect(totals).to_have_text(["4", "1", "1", "1", "1"])
+    expect(page.get_by_role("heading", name="Request #54", exact=True)).to_have_count(0)
+
+    search = page.get_by_role("searchbox", name="Search by request ID or activity")
+    status = page.get_by_label("Request status", exact=True)
+    search.fill("Request #5")
+    expect(search).to_be_focused()
+    expect(page.locator("#request-result-count")).to_have_text("1 request shown")
+    view = page.get_by_role("button", name="View receipt for request #5", exact=True)
+    view.press("Enter")
+    expect(page.get_by_role("heading", name="Request #5", exact=True)).to_be_focused()
+    page.get_by_role("button", name="Back to requests").press("Enter")
+    expect(view).to_be_focused()
+    expect(search).to_have_value("Request #5")
+    search.fill("PaNtrY")
+    status.focus()
+    status.select_option("withdrawn")
+    expect(status).to_be_focused()
+    expect(page.get_by_role("heading", name="Request #53", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Request #52", exact=True)).to_have_count(0)
+    expect(totals).to_have_text(["4", "1", "1", "1", "1"])
+
+    search.fill("Garden")
+    expect(page.get_by_text("No requests match", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Clear filters").press("Enter")
+    expect(search).to_be_focused()
+    expect(status).to_have_value("all")
+    expect(page.locator("#request-result-count")).to_have_text("4 requests shown")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

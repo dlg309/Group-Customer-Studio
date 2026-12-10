@@ -4,6 +4,7 @@ import { addVolunteer, authenticate, demoAccount, DEMO_ACCOUNTS, ownRequests, vo
 import { decideWithProposal, requestChange, staffingSettings, submitBatch } from "./negotiation.mjs";
 import { getStaffing, proposalForm, readPreferences, requestControls, staffingUI, volunteerPlanner } from "./planning-ui.mjs";
 import { mountCalendar } from "./calendar.mjs";
+import { matchesRequest, requestStatus, summarizeRequests } from "./request-view.mjs";
 
 const KEY = "harbor-helpers-demo-v3";
 const LEGACY_KEY = "harbor-helpers-demo-v1";
@@ -19,6 +20,8 @@ let currentReceipt = null;
 let filter = "pending";
 let sort = "newest";
 let calendarView;
+let requestStatusFilter = "all";
+let requestSearch = "";
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -57,6 +60,8 @@ function signIn(account) {
   load();
   screen = "dashboard";
   currentReceipt = null;
+  requestStatusFilter = "all";
+  requestSearch = "";
   filter = "pending";
   calendarView = undefined;
   message("Signed in as " + account.name + ".");
@@ -150,13 +155,41 @@ function requestHistory(item) {
 
 function myRequests() {
   const own = ownRequests(demo, demo.accountEmail).reverse();
+  const counts = summarizeRequests(own);
+  const options = Object.entries({ all: "Total", ...LABELS, withdrawn: "Withdrawn" });
   return `${volunteerNav("mine")}<section class="page-heading"><h1>My Requests</h1></section>
-    ${own.length ? `<div class="request-records">${own.map((item) => `<article class="panel">
-      <h2>Request #${item.id}</h2>${item.withdrawn ? '<span class="status rejected">Withdrawn</span>' : statusBadge(item.status)}${requestDetails(item)}
-      ${requestControls(demo, item)}
-      <details><summary>Status history</summary>${requestHistory(item)}</details>
+    <dl class="request-totals" aria-label="Request summary">
+      ${options.map(([status, label]) => `<div><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join("")}
+    </dl>
+    ${own.length ? `<div class="request-filters">
+      <label>Search by request ID or activity <input id="request-search" type="search" value="${escapeHTML(requestSearch)}"></label>
+      <label>Request status <select id="request-status">${options.map(([status, label]) => `<option value="${status}" ${status === requestStatusFilter ? "selected" : ""}>${status === "all" ? "All statuses" : label}</option>`).join("")}</select></label>
+    </div>
+    <p id="request-result-count" class="hint" aria-live="polite"></p>
+    <div class="empty" id="request-no-results" hidden><p>No requests match your search or status filter.</p>
+      <button type="button" class="secondary small" data-action="clear-requests">Clear filters</button></div>
+    <div class="request-records">${own.map((item) => `<article class="panel" data-request-id="${item.id}">
+      <header class="request-card-heading"><h2>Request #${item.id}</h2>
+      ${requestStatus(item) === "withdrawn" ? '<span class="status rejected">Withdrawn</span>' : statusBadge(item.status)}</header>
+      ${requestDetails(item)}
       <button type="button" class="secondary small" data-action="receipt" data-id="${item.id}">View receipt for request #${item.id}</button>
-    </article>`).join("")}</div>` : `<p class="empty">You have no requests yet.</p>`}`;
+      <div class="request-card-actions">${requestControls(demo, item)}
+      <details><summary>Status history</summary>${requestHistory(item)}</details></div>
+    </article>`).join("")}</div>` : `<div class="empty"><p>You have no requests yet.</p>
+      <button type="button" class="secondary small" data-action="schedule">Request a shift</button></div>`}`;
+}
+
+function applyRequestFilters() {
+  const results = app.querySelector("#request-result-count");
+  if (!results) return;
+  const matches = new Set(ownRequests(demo, demo.accountEmail)
+    .filter((item) => matchesRequest(item, shiftName(item.shiftId), requestStatusFilter, requestSearch))
+    .map((item) => item.id));
+  for (const card of app.querySelectorAll("[data-request-id]")) {
+    card.hidden = !matches.has(Number(card.dataset.requestId));
+  }
+  results.textContent = matches.size === 1 ? "1 request shown" : `${matches.size} requests shown`;
+  app.querySelector("#request-no-results").hidden = matches.size !== 0;
 }
 
 function capacityCards() {
@@ -275,7 +308,10 @@ function render() {
     calendarView = mountCalendar(document.querySelector("#weekly-calendar"), entries, shiftDate(demo, SHIFTS[0].id), previousCalendar);
   }
   else if (screen === "receipt") app.innerHTML = receipt(currentReceipt);
-  else if (screen === "mine") app.innerHTML = myRequests();
+  else if (screen === "mine") {
+    app.innerHTML = myRequests();
+    applyRequestFilters();
+  }
   else {
     app.innerHTML = customer();
     showDateSlots();
@@ -305,6 +341,13 @@ app.addEventListener("click", async (event) => {
         message("Demo credentials filled. Choose Sign in.");
       }
       return;
+    } else if (action === "clear-requests" && screen === "mine") {
+      const search = app.querySelector("#request-search");
+      requestSearch = search.value = "";
+      requestStatusFilter = app.querySelector("#request-status").value = "all";
+      search.focus();
+      applyRequestFilters();
+      return;
     } else if (action === "filter" && demo.role === "admin") {
       filter = button.dataset.filter;
       message("");
@@ -329,13 +372,17 @@ app.addEventListener("click", async (event) => {
   render();
   if (action === "back" && screen === "mine") {
     const receiptButton = app.querySelector(`button[data-action="receipt"][data-id="${currentReceipt}"]`);
-    (receiptButton ?? app.querySelector("h1"))?.focus();
+    (receiptButton && !receiptButton.closest("[hidden]") ? receiptButton : app.querySelector("h1"))?.focus();
   } else if (["mine", "schedule", "receipt"].includes(action)) app.querySelector("h1")?.focus();
   if (action === "filter") app.querySelector('.filters [aria-current="true"]')?.focus();
   if (action === "decide") app.querySelector("#queue-title")?.focus({ preventScroll: true });
 });
 
 app.addEventListener("change", (event) => {
+  if (event.target.id === "request-status") {
+    requestStatusFilter = event.target.value;
+    applyRequestFilters();
+  }
   if (event.target.id === "queue-sort" && demo.role === "admin") {
     sort = event.target.value;
     render();
@@ -368,6 +415,10 @@ function updateConflictHint() {
 }
 
 app.addEventListener("input", (event) => {
+  if (event.target.id === "request-search") {
+    requestSearch = event.target.value;
+    applyRequestFilters();
+  }
   if (event.target.id === "volunteer") updateConflictHint();
 });
 

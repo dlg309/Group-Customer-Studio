@@ -5,6 +5,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { addVolunteer, authenticate, COORDINATOR, ownRequests, VOLUNTEER, volunteerRegistration } from "../docs/accounts.mjs";
 import { decide, freshDemo, openPlaces, resumeDemo, submitRequest } from "../docs/demo.mjs";
+import { matchesRequest, summarizeRequests } from "../docs/request-view.mjs";
+
+test("request summary separates withdrawals and search matches exact IDs or activities", () => {
+  const requests = [
+    { id: 5, status: "pending" },
+    { id: 51, status: "approved" },
+    { id: 52, status: "rejected" },
+    { id: 53, status: "rejected", withdrawn: true },
+  ];
+  assert.deepEqual(summarizeRequests(requests), { all: 4, pending: 1, approved: 1, rejected: 1, withdrawn: 1 });
+  for (const query of ["5", "#5", " Request #5 ", "PanTRy"]) {
+    assert.equal(matchesRequest(requests[0], "Pantry packing", "pending", query), true);
+  }
+  assert.equal(matchesRequest(requests[1], "Garden crew", "all", "#5"), false);
+  assert.equal(matchesRequest(requests[3], "Garden crew", "rejected", "garden"), false);
+  assert.equal(matchesRequest(requests[3], "Garden crew", "withdrawn", "garden"), true);
+});
 
 test("a customer request stays pending, has history, and does not reserve capacity", () => {
   const demo = { ...freshDemo(1000), role: "customer" };
